@@ -52,6 +52,24 @@ The documentation describes several distinct output semantics:
 
 **Relevance:** this source is important for defining what the paper is not studying. Threshold-discarded small losses, explicit zero PML values, NaN values and absent realization rows are not interchangeable.
 
+
+
+### Danciu et al. (2024)
+
+**“The 2020 European Seismic Hazard Model: overview and results.”** *Natural Hazards and Earth System Sciences*, 24, 3049–3073. DOI: https://doi.org/10.5194/nhess-24-3049-2024
+
+This paper presents the European Seismic Hazard Model 2020 and its model structure, logic-tree choices and computational results.
+
+**Relevance:** a recent, large-scale European application of probabilistic seismic hazard modelling and OpenQuake-based computational workflows. It provides domain context, not direct prior art on omitted zero-loss risk realizations.
+
+### Markušić et al. (2026)
+
+**“Probabilistic seismic hazard analysis for Croatia: hazard mapping and Eurocode 8 implications.”** *Bulletin of Earthquake Engineering*, 24, 9539–9579. DOI: https://doi.org/10.1007/s10518-026-02691-7
+
+This recent application uses OpenQuake, logic-tree model alternatives and weighted realizations in a national hazard assessment. The authors identify the source model and its validation, rather than the OpenQuake computational workflow, as the main scientific contribution.
+
+**Relevance:** current applied context for weighted realizations in OpenQuake. It reinforces the distinction between a scientific model contribution and correctness of the computational pipeline. It does not investigate the zero-loss omission defect.
+
 ## 3. Missing-data inference: a boundary, not the model
 
 ### Rubin (1976)
@@ -93,7 +111,7 @@ The paper describes metamorphic testing as checking relations between outputs of
 
 ## 7. Search scope and unresolved gap
 
-The review used targeted searches for logic-tree weights, sparse weighted aggregation, implicit zero values, missing-data inference, quantile definitions, scientific-software testing and OpenQuake risk outputs. It identified the foundations above and a direct earlier implementation precedent in PR #7584.
+The review used targeted searches for logic-tree weights, sparse weighted aggregation, implicit zero values, missing-data inference, quantile definitions, scientific-software testing, OpenQuake risk outputs and recent European/national hazard applications. It identified the foundations above and a direct earlier implementation precedent in PR #7584.
 
 No directly matching peer-reviewed study of the recurrence across OpenQuake's calc_stats, save_curve_stats and compute_aggrisk paths was identified. This is not a systematic review of Scopus, Web of Science or all software-engineering literature; absence from this targeted search is not proof of absence.
 

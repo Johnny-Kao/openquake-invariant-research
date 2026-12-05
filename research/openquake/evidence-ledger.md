@@ -31,23 +31,51 @@
 
 The native test uses the existing case_01/job_ins.ini QA fixture. The tested aggregation group has two equally weighted realizations; the sparse curve rows do not include all realizations.
 
-## 4. GitHub Actions evidence
+## 4. Preliminary GitHub Actions runs
 
-[Run #5 — 5 December 2026](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47469810990)
+- [Run #5](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47469810990): first valid RED/GREEN run; native tests, CSV comparison, three calculator controls and Ruff passed. No hardware fingerprint was captured.
+- [Run #6](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47470980138): added six mathematical contract tests; passed, but no hardware fingerprint was captured.
+- [Run #7](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/474714...): repeated the expanded suite after the literature and paper update; passed, but no hardware fingerprint was captured.
+
+Runs #5–#7 are retained as preliminary evidence, not matched replication.
+
+## 5. Controlled GitHub Actions evidence
+
+[Run #8 — 5 December 2026](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47471919347)
 
 | Job/check | Result | Meaning |
 |---|---|---|
-| RED: pre-fix snapshot | PASS (expected failure reproduced) | The regression test failed on b93308b, with a numerical assertion mismatch |
-| GREEN: native research tests | PASS | Corrected implementation passed |
-| Datastore vs independent extraction | PASS | Every extracted statistic matched the stored dataset |
-| Total aggregate CSV | PASS | Generated CSV matched extracted statistics |
-| Policy/taxonomy CSV | PASS | Grouped CSV values and tags matched |
-| Existing calculator regression controls | 3/3 PASS | Selected upstream event-based risk tests passed |
-| Ruff | PASS | No lint errors in checked files |
+| RED: pre-fix snapshot | PASS (expected failure reproduced) | The named sparse-realization regression failed with a numerical assertion mismatch on b93308b |
+| GREEN replica 1 | PASS | Native research suite passed twice |
+| GREEN replica 2 | PASS | Native research suite passed twice |
+| Mathematical contract tests | 7/7 PASS on each GREEN runner | Mean, variance, CDF, inverse-CDF, all-zero and explicit-NaN semantics |
+| Datastore vs independent extraction | PASS on both GREEN runners | Every extracted statistic matched the stored dataset |
+| Total aggregate CSV | PASS on both GREEN runners | Generated CSV matched extracted statistics |
+| Policy/taxonomy CSV | PASS on both GREEN runners | Grouped CSV values and tags matched |
+| Existing calculator regression controls | 3/3 PASS on each GREEN runner | Selected upstream event-based risk tests passed |
+| Ruff | PASS on both GREEN runners | No lint errors in checked files |
 
-The RED job's successful conclusion means that the expected pre-fix failure was detected. It does not mean the old code passed.
+### Run identity and hardware
 
-The GREEN run used GitHub-hosted Ubuntu 24.04 and Python 3.13. It is not a full operating-system matrix.
+| Runner | Job ID | CPU | Logical / physical cores | Memory | Kernel |
+|---|---:|---|---:|---:|---|
+| RED | 145522262819 | AMD EPYC 7763 | 4 / 2 | 16.37 GB | 7.0.0-1020-azure |
+| GREEN 1 | 145522263045 | AMD EPYC 9V74 | 4 / 2 | 16.37 GB | 7.0.0-1020-azure |
+| GREEN 2 | 145522263197 | Intel Xeon 6975P-C | 4 / 2 | 16.08 GB | 7.0.0-1018-aws |
+
+Both GREEN runners used Ubuntu 24.04.5 LTS, Python 3.13.18, 77 installed packages and the same pip-freeze SHA-256: 0a1cfb6f1a7f0b... (full value in the job artifacts). The baseline and corrected requirements files have identical Git blob SHAs; the full pip-freeze hashes differ because the editable OpenQuake source checkout differs.
+
+The GREEN runners have a comparable resource envelope but different CPU models and kernels. They are retained as separate hardware cohorts; no performance results are pooled.
+
+### Artifacts
+
+- RED: [artifact 15912665315](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47471919347)
+- GREEN 1: [artifact 15912490964](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47471919347)
+- GREEN 2: [artifact 15911269280](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47471919347)
+
+Each artifact contains runner identity JSON, runner diagnostics, pip-freeze output and the raw test logs for its job.
+
+**Evidence classification:** Level B for cross-hardware functional corroboration. It is not Level A matched-hardware performance evidence. The RED job was not paired on the same host as either GREEN job.
 
 ## 5. Evidence boundaries
 

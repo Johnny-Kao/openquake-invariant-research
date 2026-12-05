@@ -99,8 +99,20 @@ Unavailable metadata is recorded as UNKNOWN, never inferred. Raw identity and te
 
 Run #5 and Run #6 are preliminary because hardware identity was not captured. They remain historical evidence and are not used as matched replication.
 
-The next controlled run uses two independent GREEN runner instances and two within-job repetitions of the native tests. Evidence class A/B/C is assigned only after inspecting the recorded hardware and software identities. If material attributes do not match, the jobs remain separate cohorts and the manuscript claim is narrowed accordingly.
+Run #8 completed with two independent GREEN runner instances and two within-job repetitions of the native tests. Both runners used Ubuntu 24.04.5 LTS, Python 3.13.18, the same 77-package freeze hash, four logical CPUs, two physical cores and approximately 16 GB RAM. Their CPU models and kernels differed: AMD EPYC 9V74/Azure and Intel Xeon 6975P-C/AWS. They are treated as separate hardware cohorts, not pooled. The RED job used an AMD EPYC 7763 runner and was not paired on the same host as either GREEN job.
+
+**Evidence class: Level B for functional cross-hardware corroboration only.** The two comparable resource environments provide independent functional replication and an explicit hardware contrast. This is not Level A matched-hardware evidence and supports no performance claim. The RED/GREEN comparison is a pass/fail regression check, not a paired timing experiment.
 
 ## 10. Reproduction
 
 All validation runs through .github/workflows/oq11-native-research.yml on GitHub Actions. No local checkout, local Python execution or local test run is part of this protocol.
+
+
+## 11. Run #8 warning triage
+
+The native and calculator test logs include non-blocking warnings from the existing environment:
+
+- A PytestConfigWarning reports the unknown DJANGO_SETTINGS_MODULE option when the standalone mathematical tests run under the repository's root pytest configuration; the mathematical tests do not require Django.
+- Deprecation warnings originate in existing dependency code using datetime.utcfromtimestamp under Python 3.13.18.
+
+No warning points to the changed research tests or the OpenQuake zero-weight correction. These warnings are recorded rather than silently suppressed.

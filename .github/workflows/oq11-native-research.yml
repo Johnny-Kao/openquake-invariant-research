@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - research/oq11-paper-validation
+    paths-ignore:
+      - 'research/openquake/**/*.md'
   workflow_dispatch:
 
 permissions:

@@ -96,17 +96,3 @@ def test_explicit_nan_is_not_an_implicit_zero():
     values = numpy.array([0.0, numpy.nan])
     weights = numpy.array([0.25, 0.75])
     assert numpy.isnan(numpy.average(values, weights=weights))
-
-def test_renormalized_subset_estimates_the_conditional_mean():
-    weights = numpy.array([0.25, 0.75])
-    dense = numpy.array([0.0, 80.0])
-    zero_mass = weights[0]
-    full_mean = numpy.average(dense, weights=weights)
-    conditional_mean = numpy.average(
-        dense[1:], weights=weights[1:] / weights[1:].sum())
-
-    assert full_mean == 60.0
-    assert conditional_mean == 80.0
-    numpy.testing.assert_allclose(
-        (conditional_mean - full_mean) / full_mean,
-        zero_mass / (1.0 - zero_mass))

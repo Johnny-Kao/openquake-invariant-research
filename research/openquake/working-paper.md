@@ -3,7 +3,7 @@
 ## Probability-Measure Preservation Across OpenQuake Risk Aggregation Paths
 
 **Working Paper — research draft**  
-**Version:** 0.2, 5 December 2026  
+**Version:** 0.3, 5 December 2026  
 **Status:** Phase 2 draft; empirical validation in progress
 
 ## Abstract
@@ -20,7 +20,7 @@ The contribution is not a new estimator or a new theory of zero-inflated data. I
 
 ## 1. Introduction
 
-Probabilistic seismic risk calculations propagate uncertainty through sets of model realizations. In logic-tree formulations, branch weights carry a probabilistic interpretation; they are not merely normalization factors. Scherbaum and Kuehn argue that summing branch weights to one is not sufficient unless the probability framework is also specified [1]. Musson discusses the interpretation of a branch weight as the probability that its model is the best among those considered [2]. Broader reviews of probabilistic seismic hazard analysis describe how epistemic uncertainty and model alternatives enter national and regional hazard models [3].
+Probabilistic seismic risk calculations propagate uncertainty through sets of model realizations. In logic-tree formulations, branch weights carry a probabilistic interpretation; they are not merely normalization factors. Scherbaum and Kuehn argue that summing branch weights to one is not sufficient unless the probability framework is also specified [1]. Musson discusses the interpretation of a branch weight as the probability that its model is the best among those considered [2]. Broader reviews of probabilistic seismic hazard analysis describe how epistemic uncertainty and model alternatives enter national and regional hazard models [3]. Recent ESHM20 synthesis and a 2026 Croatia hazard-model application illustrate contemporary OpenQuake use with logic trees and weighted realizations [4,5]. These studies focus on hazard-model construction and scientific results, not the cross-path zero-loss output defect examined here.
 
 At the same time, risk engines have strong reasons to avoid storing every zero-valued intermediate result. A realization may produce no loss for a particular aggregation tag, loss type or return period. Omitting such a row can reduce storage and processing costs. The optimization is valid only if later stages reconstruct the same mathematical object that would have been obtained from a dense representation.
 
@@ -75,7 +75,7 @@ The correct statistic is computed from the complete vector \(x^*\) and the origi
 
 That calculation describes the conditional distribution among realizations with recorded losses. It is not the original ensemble distribution.
 
-This distinction must not be generalized to every missing value. An explicit NaN, an unavailable calculation, a truncated return-period range and an absent row with documented zero semantics are different states. OpenQuake documentation describes zero PML values below the valid return-period range and NaN values outside the investigation range [8]. It also describes minimum_asset_loss as a separate approximation that discards small event-level asset losses to reduce storage; that is not the whole-realization omission studied here [8]. Rubin's classical missing-data framework concerns assumptions about the process generating unobserved data [5]. The present case is narrower: the omitted value is known to be zero by the producer's semantics, not an unknown value assumed missing at random. The invariant in this paper applies only when the source data semantics establish that an absent realization contributes zero.
+This distinction must not be generalized to every missing value. An explicit NaN, an unavailable calculation, a truncated return-period range and an absent row with documented zero semantics are different states. OpenQuake documentation describes zero PML values below the valid return-period range and NaN values outside the investigation range [10]. It also describes minimum_asset_loss as a separate approximation that discards small event-level asset losses to reduce storage; that is not the whole-realization omission studied here [10]. Rubin's classical missing-data framework concerns assumptions about the process generating unobserved data [7]. The present case is narrower: the omitted value is known to be zero by the producer's semantics, not an unknown value assumed missing at random. The invariant in this paper applies only when the source data semantics establish that an absent realization contributes zero.
 
 ## 3. Mathematical consequences
 
@@ -138,7 +138,7 @@ Q_Y\left(\dfrac{p-q}{1-q}\right), & p>q.
 \end{cases}
 \]
 
-This expression describes the probability mixture; it does not imply that every software implementation uses the same interpolation rule. Hyndman and Fan document that statistical packages implement multiple sample-quantile definitions, making the selected definition part of the computational contract [6]. OpenQuake's general weighted-quantile helper interpolates over cumulative weights, while the scenario-risk quantile path corrected in 2026 uses an inverted-CDF calculation over event-level weights. Those implementation contracts must be tested separately.
+This expression describes the probability mixture; it does not imply that every software implementation uses the same interpolation rule. Hyndman and Fan document that statistical packages implement multiple sample-quantile definitions, making the selected definition part of the computational contract [8]. OpenQuake's general weighted-quantile helper interpolates over cumulative weights, while the scenario-risk quantile path corrected in 2026 uses an inverted-CDF calculation over event-level weights. Those implementation contracts must be tested separately.
 
 ## 4. Longitudinal OpenQuake case study
 
@@ -146,7 +146,7 @@ This expression describes the probability mixture; it does not imply that every 
 
 OpenQuake PR #7584 corrected the aggrisk-stats exporter in the presence of zero losses. Its patch changed the shared calc_stats helper: instead of selecting and renormalizing only the weights associated with rows present in a group, it created a full-length zero vector, inserted the recorded values at their realization indices, and applied the original weight vector.
 
-The same PR added regression checks for both aggregate loss-curve statistics and aggregate risk statistics. The 3.14 release notes describe the earlier exporter error as failing to consider realizations generating zero losses and consequently computing means incorrectly [9].
+The same PR added regression checks for both aggregate loss-curve statistics and aggregate risk statistics. The 3.14 release notes describe the earlier exporter error as failing to consider realizations generating zero losses and consequently computing means incorrectly [11].
 
 This is important prior art. The zero-weight-preservation principle was already present in the codebase; the 2026 contribution is not its first discovery.
 
@@ -163,7 +163,7 @@ For the reported case, policy A and taxonomy RM, the mean nonstructural loss was
 | 480 years | 207.80 | 103.90 |
 | 960 years | 462.34 | 231.17 |
 
-The correction reconstructed a full-length zero vector, inserted the recorded realization values, and applied the original weights. It did not change the statistical functions, Datastore layout or explicit-NaN handling. The PR was merged on 27 November 2026 [10].
+The correction reconstructed a full-length zero vector, inserted the recorded realization values, and applied the original weights. It did not change the statistical functions, Datastore layout or explicit-NaN handling. The PR was merged on 27 November 2026 [12].
 
 ### 4.3 Separate quantile path: scenario risk, 2026
 
@@ -171,13 +171,13 @@ Issue #12198 identified a related but distinct failure in compute_aggrisk. When 
 
 The issue reported a scenario example in which q95 was 2.13 under the existing calculation and 0.155 when all 600 events were included. This was an issue author's reported comparison, not a result reproduced by the present research branch.
 
-PR #12200 corrected the scenario-risk path by adding a zero-loss outcome whose weight equals the sum of the missing realizations' weights. Its regression test compares the resulting quantiles with an event-level weighted inverted-CDF calculation. The PR was merged on 27 November 2026 [11].
+PR #12200 corrected the scenario-risk path by adding a zero-loss outcome whose weight equals the sum of the missing realizations' weights. Its regression test compares the resulting quantiles with an event-level weighted inverted-CDF calculation. The PR was merged on 27 November 2026 [13].
 
 The mechanism differs from #12195. The aggregate-curve path reconstructs a realization vector for each statistic. The scenario-risk path operates on event-level outcomes and adds the total omitted realization weight to the zero outcome. Both preserve the intended ensemble measure.
 
 ### 4.4 Adjacent issue that is not the same defect
 
-PR #12017 corrected portfolio scenario quantiles that had been formed by summing quantiles of individual groups rather than computing quantiles from total portfolio losses per GMF [8]. This is a related quantile-semantics issue, but it is not the same zero-loss omission mechanism. It is included as context, not counted as a fourth instance of the invariant studied here.
+PR #12017 corrected portfolio scenario quantiles that had been formed by summing quantiles of individual groups rather than computing quantiles from total portfolio losses per GMF [14]. This is a related quantile-semantics issue, but it is not the same zero-loss omission mechanism. It is included as context, not counted as a fourth instance of the invariant studied here.
 
 ## 5. Cross-path verification
 
@@ -201,9 +201,9 @@ The research branch tests the existing event-based-risk QA case and performs the
 
 The RED/GREEN experiment is executed on GitHub Actions, not on a local machine. The RED job checks out the pre-fix snapshot and confirms that the sparse-realization regression fails with a numerical assertion. The GREEN job checks the corrected branch, runs the native research tests, the existing calculator regression controls and Ruff.
 
-GitHub Actions Run #5 completed successfully. The expected pre-fix failure was reproduced; the corrected native tests, Datastore/extraction/CSV comparisons, three existing calculator controls and Ruff all passed [13]. This is evidence for the pinned Linux/Python environment and QA fixture, not a claim of full cross-platform certification.
+GitHub Actions Run #5 completed successfully. The expected pre-fix failure was reproduced; the corrected native tests, Datastore/extraction/CSV comparisons, three existing calculator controls and Ruff all passed [15]. The two GREEN runners used Ubuntu 24.04.5 LTS and Python 3.13.18, with identical dependency-freeze hashes and the same 4-logical-CPU, 2-physical-core, approximately 16-GB resource envelope. Their CPU models and kernels differed (AMD EPYC 9V74/Azure and Intel Xeon 6975P-C/AWS), so they are treated as separate hardware cohorts. Each runner repeated the native tests twice. This is Level B cross-hardware functional corroboration, not a matched performance experiment or full cross-platform certification.
 
-The verification approach is consistent with metamorphic testing for scientific software: related executions are compared through a relation that should hold even when a complete external oracle is difficult to obtain [7].
+The verification approach is consistent with metamorphic testing for scientific software: related executions are compared through a relation that should hold even when a complete external oracle is difficult to obtain [9].
 
 ## 6. Implications
 
@@ -241,22 +241,26 @@ OpenQuake's 2022 and 2026 corrections show that this is not a new statistical pr
 
 [3] Gerstenberger, M. C., Marzocchi, W., Allen, T., et al. (2020). “Probabilistic Seismic Hazard Analysis at Regional and National Scales: State of the Art and Future Challenges.” *Reviews of Geophysics*, 58(2), e2019RG000653. https://doi.org/10.1029/2019RG000653
 
-[4] Pagani, M., Monelli, D., Weatherill, G., et al. (2014). “OpenQuake Engine: An Open Hazard (and Risk) Software for the Global Earthquake Model.” *Seismological Research Letters*, 85(3), 692–702. https://doi.org/10.1785/0220130087
+[4] Danciu, L., et al. (2024). “The 2020 European Seismic Hazard Model: overview and results.” *Natural Hazards and Earth System Sciences*, 24, 3049–3073. https://doi.org/10.5194/nhess-24-3049-2024
 
-[5] Rubin, D. B. (1976). “Inference and Missing Data.” *Biometrika*, 63(3), 581–592. https://doi.org/10.1093/biomet/63.3.581
+[5] Markušić, S., et al. (2026). “Probabilistic seismic hazard analysis for Croatia: hazard mapping and Eurocode 8 implications.” *Bulletin of Earthquake Engineering*, 24, 9539–9579. https://doi.org/10.1007/s10518-026-02691-7
 
-[6] Hyndman, R. J., and Fan, Y. (1996). “Sample Quantiles in Statistical Packages.” *The American Statistician*, 50(4), 361–365. https://doi.org/10.1080/00031305.1996.10473566
+[6] Pagani, M., Monelli, D., Weatherill, G., et al. (2014). “OpenQuake Engine: An Open Hazard (and Risk) Software for the Global Earthquake Model.” *Seismological Research Letters*, 85(3), 692–702. https://doi.org/10.1785/0220130087
 
-[7] Lin, X., Simon, M., and Niu, N. (2018). “Exploratory Metamorphic Testing for Scientific Software.” *Computing in Science & Engineering*, 22(2), 78–87. https://doi.org/10.1109/MCSE.2018.2880577
+[7] Rubin, D. B. (1976). “Inference and Missing Data.” *Biometrika*, 63(3), 581–592. https://doi.org/10.1093/biomet/63.3.581
 
-[8] OpenQuake Engine documentation. “Event Based Damage and Risk — The PML and the loss curves.” https://docs.openquake.org/oq-engine/manual/latest/user-guide/outputs/event-based-risk-outputs.html
+[8] Hyndman, R. J., and Fan, Y. (1996). “Sample Quantiles in Statistical Packages.” *The American Statistician*, 50(4), 361–365. https://doi.org/10.1080/00031305.1996.10473566
 
-[9] OpenQuake Engine PR #7584 (2022). “Fixed the exporter aggrisk-stats in the case of zero losses.” https://github.com/gem/oq-engine/pull/7584
+[9] Lin, X., Simon, M., and Niu, N. (2018). “Exploratory Metamorphic Testing for Scientific Software.” *Computing in Science & Engineering*, 22(2), 78–87. https://doi.org/10.1109/MCSE.2018.2880577
 
-[10] OpenQuake Engine PR #12195 (2026). “Fix aggregate loss curve statistics for missing realizations.” https://github.com/gem/oq-engine/pull/12195
+[10] OpenQuake Engine documentation. “Event Based Damage and Risk — The PML and the loss curves.” https://docs.openquake.org/oq-engine/manual/latest/user-guide/outputs/event-based-risk-outputs.html
 
-[11] OpenQuake Engine Issue #12198 and PR #12200 (2026). “Consider zero-loss GMM branches in scenario_risk quantiles.” https://github.com/gem/oq-engine/issues/12198 and https://github.com/gem/oq-engine/pull/12200
+[11] OpenQuake Engine PR #7584 (2022). “Fixed the exporter aggrisk-stats in the case of zero losses.” https://github.com/gem/oq-engine/pull/7584
 
-[12] OpenQuake Engine PR #12017 (2026). “Fix scenario aggregate risk quantiles.” https://github.com/gem/oq-engine/pull/12017
+[12] OpenQuake Engine PR #12195 (2026). “Fix aggregate loss curve statistics for missing realizations.” https://github.com/gem/oq-engine/pull/12195
 
-[13] Research validation repository, GitHub Actions Run #5. https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47469810990
+[13] OpenQuake Engine Issue #12198 and PR #12200 (2026). “Consider zero-loss GMM branches in scenario_risk quantiles.” https://github.com/gem/oq-engine/issues/12198 and https://github.com/gem/oq-engine/pull/12200
+
+[14] OpenQuake Engine PR #12017 (2026). “Fix scenario aggregate risk quantiles.” https://github.com/gem/oq-engine/pull/12017
+
+[15] Research validation repository, GitHub Actions Run #8. https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47471919347

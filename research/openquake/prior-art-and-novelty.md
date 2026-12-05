@@ -44,6 +44,7 @@ PR #12017 addressed the construction of portfolio quantiles from total losses pe
 ### Established foundations
 
 - Logic-tree branch weights and their probabilistic interpretation are discussed by Scherbaum and Kuehn (2011), DOI 10.1193/1.3652744, and Musson (2012), DOI 10.1193/1.4000062; Gerstenberger et al. (2020) review uncertainty treatment in regional and national seismic hazard models, DOI 10.1029/2019RG000653.
+- Danciu et al. (2024), DOI 10.5194/nhess-24-3049-2024, and Markušić et al. (2026), DOI 10.1007/s10518-026-02691-7, provide recent European and national OpenQuake hazard-model applications. They are domain context, not direct prior art on sparse risk-statistics defects.
 - The OpenQuake engine and its risk/hazard architecture are described in Pagani et al. (2014), DOI 10.1785/0220130087.
 - Rubin (1976), DOI 10.1093/biomet/63.3.581, provides the classical missing-data inference framework. It is a boundary reference: an absent row with guaranteed zero semantics is not an unknown observation subject to a missing-at-random assumption.
 - Hyndman and Fan (1996), DOI 10.1080/00031305.1996.10473566, document the variation in sample-quantile definitions across statistical packages. This supports the need to state the quantile definition used by each engine path.
