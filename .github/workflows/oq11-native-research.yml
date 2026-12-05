@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 env:
-  OQ11_PROTOCOL_FILE: research/openquake/experiment-protocol.md
+  OQ11_PROTOCOL_FILE: research/openquake/experiment-protocol-run8-frozen.md
   OQ11_PROTOCOL_VERSION: "2.0"
   OQ11_BASELINE_SHA: b93308b76a5e8ef207953d34a4b55659ecba6c77
   OQ11_FIXED_SHA: 33152a45782554e625226fa578c5baaa133cb31f
