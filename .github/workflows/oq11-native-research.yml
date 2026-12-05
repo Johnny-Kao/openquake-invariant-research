@@ -18,8 +18,8 @@ jobs:
       OQ_DISTRIBUTE: "no"
     steps:
       - uses: actions/checkout@v6
-      - name: Check out the pre-fix snapshot
-        run: git checkout b93308b76a5e8ef207953d34a4b55659ecba6c77
+        with:
+          ref: b93308b76a5e8ef207953d34a4b55659ecba6c77
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
