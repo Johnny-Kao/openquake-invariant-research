@@ -46,6 +46,8 @@
 
 **Assessment:** Level B cross-hardware functional corroboration. No performance claim is made. See the Run #8 identity record.
 
+Run #9 is excluded: the runner-identity capture script was missing from the documentation commit, so all test steps were skipped. This was a research-branch packaging error, not an OpenQuake test failure. The script and seven-test file have been restored; a new GitHub run is required before treating the current branch head as validated.
+
 ## 4. Source and citation integrity
 
 - [x] Primary claims about code behavior cite the exact upstream PRs/issues.

@@ -13,6 +13,7 @@ When sparse output omits a realization because its contribution is known to be z
 - [Prior-art and novelty boundary](prior-art-and-novelty.md)
 - [Evidence ledger](evidence-ledger.md)
 - [Experiment protocol](experiment-protocol.md)
+- [Run #8 frozen protocol](experiment-protocol-run8-frozen.md)
 - [Claim-evidence map](claim-evidence-map.md)
 - [Scholarly QC](scholarly-qc.md)
 - [Run #8 identity record](evidence/run-47471919347.md)

@@ -38,6 +38,7 @@ The native test uses the existing case_01/job_ins.ini QA fixture. The tested agg
 - [Run #7](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47471310769): repeated the expanded suite after the literature and paper update; passed, but no hardware fingerprint was captured.
 
 Runs #5–#7 are retained as preliminary evidence, not matched replication.
+- [Run #9](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47472946448) is an invalid harness run: the runner-identity capture script was absent from the documentation commit, so identity capture failed and all research tests were skipped. It is not counted as RED or GREEN evidence. The missing script and the seven-test file are restored in the subsequent research commit.
 
 ## 5. Controlled GitHub Actions evidence
 
