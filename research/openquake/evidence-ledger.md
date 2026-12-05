@@ -35,7 +35,7 @@ The native test uses the existing case_01/job_ins.ini QA fixture. The tested agg
 
 - [Run #5](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47469810990): first valid RED/GREEN run; native tests, CSV comparison, three calculator controls and Ruff passed. No hardware fingerprint was captured.
 - [Run #6](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47470980138): added six mathematical contract tests; passed, but no hardware fingerprint was captured.
-- [Run #7](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/474714...): repeated the expanded suite after the literature and paper update; passed, but no hardware fingerprint was captured.
+- [Run #7](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47471310769): repeated the expanded suite after the literature and paper update; passed, but no hardware fingerprint was captured.
 
 Runs #5–#7 are retained as preliminary evidence, not matched replication.
 
@@ -63,9 +63,9 @@ Runs #5–#7 are retained as preliminary evidence, not matched replication.
 | GREEN 1 | 145522263045 | AMD EPYC 9V74 | 4 / 2 | 16.37 GB | 7.0.0-1020-azure |
 | GREEN 2 | 145522263197 | Intel Xeon 6975P-C | 4 / 2 | 16.08 GB | 7.0.0-1018-aws |
 
-Both GREEN runners used Ubuntu 24.04.5 LTS, Python 3.13.18, 77 installed packages and the same pip-freeze SHA-256: 0a1cfb6f1a7f0b... (full value in the job artifacts). The baseline and corrected requirements files have identical Git blob SHAs; the full pip-freeze hashes differ because the editable OpenQuake source checkout differs.
+Both GREEN runners used Ubuntu 24.04.5 LTS, Python 3.13.18, GitHub runner image 20261129.29.1, 77 installed packages and the same pip-freeze SHA-256: 0a1cf7657699ab2733faf3da30a8ad8576d287c3b51853cabe23f70a5c141bcc. The baseline and corrected requirements files have identical Git blob SHAs; the full pip-freeze hashes differ because the editable OpenQuake source checkout differs.
 
-The GREEN runners have a comparable resource envelope but different CPU models and kernels. They are retained as separate hardware cohorts; no performance results are pooled.
+The GREEN runners have a comparable resource envelope but different CPU models and kernels. Runner names were GitHub Actions 1000025307 and 1000025308; the RED runner was GitHub Actions 1000025306. They are retained as separate hardware cohorts; no performance results are pooled.
 
 ### Artifacts
 
