@@ -199,9 +199,13 @@ The research branch tests the existing event-based-risk QA case and performs the
 4. Compare the generated total and policy/taxonomy CSV files with the extracted DataFrame, including numeric values and aggregation tags.
 5. Preserve the distinction between absent rows, explicit NaNs and zero-valued results.
 
-The RED/GREEN experiment is executed on GitHub Actions, not on a local machine. The RED job checks out the pre-fix snapshot and confirms that the sparse-realization regression fails with a numerical assertion. The GREEN job checks the corrected branch, runs the native research tests, the existing calculator regression controls and Ruff.
+The RED/GREEN experiment is executed on GitHub Actions, not on a local machine. The frozen v2.0 protocol is preserved as experiment-protocol-run8-frozen.md and is identified by SHA-256 c18f5cb3f5881ed6a11a31837b237f8e851108467dda90385e9223941beafd7c.
 
-GitHub Actions Run #5 completed successfully. The expected pre-fix failure was reproduced; the corrected native tests, Datastore/extraction/CSV comparisons, three existing calculator controls and Ruff all passed [15]. The two GREEN runners used Ubuntu 24.04.5 LTS and Python 3.13.18, with identical dependency-freeze hashes and the same 4-logical-CPU, 2-physical-core, approximately 16-GB resource envelope. Their CPU models and kernels differed (AMD EPYC 9V74/Azure and Intel Xeon 6975P-C/AWS), so they are treated as separate hardware cohorts. Each runner repeated the native tests twice. This is Level B cross-hardware functional corroboration, not a matched performance experiment or full cross-platform certification.
+Run #8 provided the first controlled cross-hardware confirmation: the pre-fix regression failed as expected and two independent GREEN runners passed the corrected native suite twice, the seven mathematical contract tests, three calculator controls, Datastore/extraction/CSV comparisons and Ruff [15].
+
+Run #11 repeated the experiment under the same frozen protocol. The pre-fix RED failure was reproduced on an Intel Xeon 6975P-C runner; the corrected implementation passed on two independent GREEN runners, one Intel Xeon 6975P-C and one AMD EPYC 7763. Each GREEN runner repeated the native suite twice and passed all mathematical, calculator-control and lint checks [16]. The Intel RED/GREEN pair shared the same CPU model, kernel, OS, Python version and resource envelope. A second matched AMD EPYC 7763 cohort is available across Run #8 RED and Run #11 GREEN 1. The baseline and corrected requirements files are byte-identical; the editable OpenQuake source checkout is the intended code variable.
+
+This is Level A matched-hardware functional regression evidence. It is not a performance benchmark and does not establish a full Windows/macOS matrix.
 
 The verification approach is consistent with metamorphic testing for scientific software: related executions are compared through a relation that should hold even when a complete external oracle is difficult to obtain [9].
 
@@ -264,3 +268,5 @@ OpenQuake's 2022 and 2026 corrections show that this is not a new statistical pr
 [14] OpenQuake Engine PR #12017 (2026). “Fix scenario aggregate risk quantiles.” https://github.com/gem/oq-engine/pull/12017
 
 [15] Research validation repository, GitHub Actions Run #8. https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47471919347
+
+[16] Research validation repository, GitHub Actions Run #11. https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47473520351

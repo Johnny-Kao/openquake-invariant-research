@@ -44,9 +44,9 @@
 - [x] Three selected existing calculator regression controls passed on both GREEN runners.
 - [x] Ruff passed on both GREEN runners.
 
-**Assessment:** Level B cross-hardware functional corroboration. No performance claim is made. See the Run #8 identity record.
+**Assessment:** Level A matched-hardware functional regression evidence. Run #11 provides a matched Intel Xeon RED/GREEN pair and a second matched AMD EPYC pair across Run #8 and Run #11. No performance claim is made. See the Run #8 and Run #11 identity records.
 
-Run #9 is excluded: the runner-identity capture script was missing from the documentation commit, so all test steps were skipped. This was a research-branch packaging error, not an OpenQuake test failure. The script and seven-test file have been restored; a new GitHub run is required before treating the current branch head as validated.
+Run #9 is excluded: the runner-identity capture script was missing from the documentation commit, so all test steps were skipped. This was a research-branch packaging error, not an OpenQuake test failure. The script and seven-test file were restored. Run #10 passed as a recovery run; Run #11 then passed under the frozen v2.0 protocol and is the primary qualified evidence.
 
 ## 4. Source and citation integrity
 

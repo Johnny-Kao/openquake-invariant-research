@@ -17,6 +17,7 @@ When sparse output omits a realization because its contribution is known to be z
 - [Claim-evidence map](claim-evidence-map.md)
 - [Scholarly QC](scholarly-qc.md)
 - [Run #8 identity record](evidence/run-47471919347.md)
+- [Run #11 identity record](evidence/run-47473520351.md)
 - [Mathematical contract tests](tests/test_probability_mass_contract.py)
 
 ## Validation
@@ -24,7 +25,7 @@ When sparse output omits a realization because its contribution is known to be z
 All tests run on GitHub Actions. No local test environment is used.
 
 - [Research branch](https://github.com/Johnny-Kao/openquake-invariant-research/tree/research/oq11-paper-validation)
-- [Latest completed validation, Run #8](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47471919347)
+- [Latest completed validation, Run #11](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47473520351)
 
 ## Scope
 

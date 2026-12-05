@@ -97,11 +97,13 @@ Unavailable metadata is recorded as UNKNOWN, never inferred. Raw identity and te
 
 ## 9. Re-run and evidence classification
 
-Run #5 and Run #6 are preliminary because hardware identity was not captured. They remain historical evidence and are not used as matched replication.
+Runs #5–#7 are preliminary because hardware identity was not captured. Run #9 is invalid because the capture script was absent and the research tests were skipped. Run #10 passed after recovery but used the updated working protocol rather than the frozen v2.0 file; it is supplementary.
 
-Run #8 completed with two independent GREEN runner instances and two within-job repetitions of the native tests. Both runners used Ubuntu 24.04.5 LTS, Python 3.13.18, the same 77-package freeze hash, four logical CPUs, two physical cores and approximately 16 GB RAM. Their CPU models and kernels differed: AMD EPYC 9V74/Azure and Intel Xeon 6975P-C/AWS. They are treated as separate hardware cohorts, not pooled. The RED job used an AMD EPYC 7763 runner and was not paired on the same host as either GREEN job.
+Run #8 completed with two independent GREEN runner instances and two within-job repetitions of the native tests. It provided Level B cross-hardware functional corroboration but no matched RED/GREEN hardware pair.
 
-**Evidence class: Level B for functional cross-hardware corroboration only.** The two comparable resource environments provide independent functional replication and an explicit hardware contrast. This is not Level A matched-hardware evidence and supports no performance claim. The RED/GREEN comparison is a pass/fail regression check, not a paired timing experiment.
+Run #11 repeated the test under the exact frozen v2.0 protocol (SHA-256 c18f5cb3f5881ed6a11a31837b237f8e851108467dda90385e9223941beafd7c). The RED failure and corrected GREEN pass were observed on matched Intel Xeon 6975P-C/AWS runners. A second matched AMD EPYC 7763/Azure cohort is formed by Run #8 RED and Run #11 GREEN 1. The two GREEN jobs in Run #11 each repeated the native suite twice and passed the seven mathematical contract tests, three calculator controls, CSV/Datastore comparisons and Ruff.
+
+**Evidence class: Level A matched-hardware functional regression evidence.** No performance or speed claim is made. The full cross-platform Windows/macOS matrix remains untested.
 
 ## 10. Reproduction
 

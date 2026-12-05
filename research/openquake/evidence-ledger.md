@@ -38,6 +38,7 @@ The native test uses the existing case_01/job_ins.ini QA fixture. The tested agg
 - [Run #7](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47471310769): repeated the expanded suite after the literature and paper update; passed, but no hardware fingerprint was captured.
 
 Runs #5–#7 are retained as preliminary evidence, not matched replication.
+- [Run #10](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47473447409): recovery run after restoring the runner-identity script and seven-test suite; all checks passed. It used the updated working protocol file rather than the frozen v2.0 file, so it is supplementary and not used for the primary evidence classification.
 - [Run #9](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47472946448) is an invalid harness run: the runner-identity capture script was absent from the documentation commit, so identity capture failed and all research tests were skipped. It is not counted as RED or GREEN evidence. The missing script and the seven-test file are restored in the subsequent research commit.
 
 ## 5. Controlled GitHub Actions evidence
@@ -76,9 +77,54 @@ The GREEN runners have a comparable resource envelope but different CPU models a
 
 Each artifact contains runner identity JSON, runner diagnostics, pip-freeze output and the raw test logs for its job.
 
-**Evidence classification:** Level B for cross-hardware functional corroboration. It is not Level A matched-hardware performance evidence. The RED job was not paired on the same host as either GREEN job.
+**Evidence classification for Run #8 alone:** Level B cross-hardware functional corroboration. Run #11 below supplies the matched-hardware replication.
 
-## 5. Evidence boundaries
+## 6. Controlled matched-hardware run #11
+
+[Run #11 — 5 December 2026](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47473520351)
+
+Run #11 used the frozen v2.0 protocol with SHA-256 c18f5cb3f5881ed6a11a31837b237f8e851108467dda90385e9223941beafd7c.
+
+| Job/check | Result | Meaning |
+|---|---|---|
+| RED: pre-fix snapshot | PASS (expected failure reproduced) | test_sparse_curve_mean failed with the expected numerical assertion mismatch |
+| GREEN replica 1 | PASS | Native suite passed twice |
+| GREEN replica 2 | PASS | Native suite passed twice |
+| Mathematical contract tests | 7/7 PASS on each GREEN runner | Mean, variance, CDF, inverse-CDF, all-zero and explicit-NaN semantics |
+| Datastore vs independent extraction | PASS on both GREEN runners | Every extracted statistic matched the stored dataset |
+| Total aggregate CSV | PASS on both GREEN runners | Generated CSV matched extracted statistics |
+| Policy/taxonomy CSV | PASS on both GREEN runners | Grouped CSV values and tags matched |
+| Existing calculator regression controls | 3/3 PASS on each GREEN runner | Selected upstream event-based risk tests passed |
+| Ruff | PASS on both GREEN runners | No lint errors in checked files |
+
+### Run identity and hardware
+
+| Role | Job ID | Runner | CPU | Logical / physical cores | Memory | Kernel |
+|---|---:|---|---|---:|---:|---|
+| RED | 145527488124 | 1000025326 | Intel Xeon 6975P-C | 4 / 2 | 16.08 GB | 7.0.0-1018-aws |
+| GREEN 1 | 145527487905 | 1000025325 | AMD EPYC 7763 | 4 / 2 | 16.37 GB | 7.0.0-1020-azure |
+| GREEN 2 | 145527488211 | 1000025327 | Intel Xeon 6975P-C | 4 / 2 | 16.08 GB | 7.0.0-1018-aws |
+
+All three runners used Ubuntu 24.04.5 LTS, Python 3.13.18, pip 26.3 and runner image 20261129.29.1. Each had 77 installed packages. The two GREEN runners shared pip-freeze SHA-256 cf425b9cceba6e1136f8301964a6f67f8c7f299ad19d891a605953317184b8c8. The RED hash differs because the editable OpenQuake source checkout is the pre-fix worktree; the baseline and corrected requirements files have identical Git blob SHAs.
+
+### Matched hardware cohorts
+
+- **Intel Xeon 6975P-C / AWS:** Run #11 RED runner 1000025326 and GREEN runner 1000025327 share the same CPU model, kernel, OS, Python version and resource envelope. Run #8 GREEN 2 provides an additional independent corrected-runner instance in this cohort.
+- **AMD EPYC 7763 / Azure:** Run #8 RED runner 1000025306 and Run #11 GREEN 1 runner 1000025325 share the same CPU model, kernel, OS, Python version and resource envelope.
+
+The two GREEN runners each executed the native suite twice. The RED/GREEN comparisons are functional pass/fail checks, not timing comparisons.
+
+### Artifacts
+
+- RED: [artifact 15912428347](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47473520351/artifacts/15912428347)
+- GREEN 1: [artifact 15912932627](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47473520351/artifacts/15912932627)
+- GREEN 2: [artifact 15912921445](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47473520351/artifacts/15912921445)
+
+Each artifact contains runner identity JSON, runner diagnostics, pip-freeze output and raw test logs.
+
+**Evidence classification: Level A — matched-hardware functional regression evidence.** No performance claim is made.
+
+## 7. Evidence boundaries
 
 - The q95 comparison in Issue #12198 is an issue author's report, not an independent reproduction in this research branch.
 - PR #12200 is an independent maintainer contribution, not a Johnny Kao contribution.
