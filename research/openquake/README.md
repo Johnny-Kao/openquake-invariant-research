@@ -9,6 +9,7 @@ When sparse output omits a realization because its contribution is known to be z
 ## Contents
 
 - [Working Paper](working-paper.md)
+- [Literature review](literature-review.md)
 - [Prior-art and novelty boundary](prior-art-and-novelty.md)
 - [Evidence ledger](evidence-ledger.md)
 - [Experiment protocol](experiment-protocol.md)

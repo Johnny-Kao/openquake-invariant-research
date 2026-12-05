@@ -43,13 +43,15 @@ PR #12017 addressed the construction of portfolio quantiles from total losses pe
 
 ### Established foundations
 
-- Weighted logic-tree branches and their probabilistic interpretation are discussed in Gerstenberger et al. (2020), *Reviews of Geophysics*, DOI 10.1029/2019RG000653.
-- The OpenQuake engine and its risk/hazard architecture are described in Pagani et al. (2014), *Seismological Research Letters*, DOI 10.1785/0220130087.
+- Logic-tree branch weights and their probabilistic interpretation are discussed by Scherbaum and Kuehn (2011), DOI 10.1193/1.3652744, and Musson (2012), DOI 10.1193/1.4000062; Gerstenberger et al. (2020) review uncertainty treatment in regional and national seismic hazard models, DOI 10.1029/2019RG000653.
+- The OpenQuake engine and its risk/hazard architecture are described in Pagani et al. (2014), DOI 10.1785/0220130087.
+- Rubin (1976), DOI 10.1093/biomet/63.3.581, provides the classical missing-data inference framework. It is a boundary reference: an absent row with guaranteed zero semantics is not an unknown observation subject to a missing-at-random assumption.
+- Hyndman and Fan (1996), DOI 10.1080/00031305.1996.10473566, document the variation in sample-quantile definitions across statistical packages. This supports the need to state the quantile definition used by each engine path.
 - Metamorphic testing for scientific software is discussed in Lin, Simon and Niu (2018), DOI 10.1109/MCSE.2018.2880577.
 
 ### Important semantic distinction
 
-OpenQuake documentation describes zero-valued loss curves and NaN values outside a valid return-period range. It also documents minimum_asset_loss, which discards small event-level asset losses to reduce storage. Those are distinct mechanisms from the omitted realization rows examined here.
+OpenQuake documentation describes zero-valued PML results below the valid return-period range and NaN values outside the investigation range. It also documents minimum_asset_loss, which discards small event-level asset losses to reduce storage. Those are distinct mechanisms from the omitted realization rows examined here. The first two are explicit output semantics; minimum_asset_loss is a threshold approximation; none by itself establishes the meaning of an absent realization row in a grouped statistics table.
 
 The paper must distinguish:
 
@@ -87,3 +89,12 @@ Avoid these framings:
 - “Evidence that OpenQuake risk results are broadly unreliable”
 
 The paper can be independently readable and citable as a software-correctness working paper if it maintains this narrow scope, includes the mathematical derivation, documents the three distinct code paths, and preserves the reproducible GitHub evidence.
+
+
+## 6. Literature-search boundary
+
+The review used targeted searches for probabilistic seismic hazard logic-tree weights, missing-data inference, quantile definitions, metamorphic testing, OpenQuake risk outputs and the exact public defect descriptions. It identified relevant foundations and the direct OpenQuake engineering precedents listed above.
+
+No directly matching peer-reviewed study of the recurrence across OpenQuake's calc_stats, save_curve_stats and compute_aggrisk paths was identified in this targeted search. This is not a systematic review of Scopus, Web of Science or all software-engineering literature, and it must not be reported as proof that no such work exists.
+
+The most important prior-art result is not a paper but PR #7584: the codebase had already implemented the same zero-preserving approach in a shared helper in 2022. This materially narrows the novelty claim and should remain prominent in the manuscript.
