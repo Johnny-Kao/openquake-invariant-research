@@ -55,7 +55,8 @@ Run #9 is excluded: the runner-identity capture script was missing from the docu
 - [x] The q95 comparison from Issue #12198 is attributed to the issue author and is not described as independently reproduced.
 - [x] DOI references were checked against publisher/index records.
 - [x] The OpenQuake documentation's zero, NaN and minimum_asset_loss semantics are not conflated.
-- [ ] Full-text review of every cited academic paper remains to be completed before Content Lock.
+- [x] Full text reviewed for Gerstenberger et al. (2020), Danciu et al. (2024), Markušić et al. (2026), Hyndman & Fan (1996) and Lin et al. (2018).
+- [x] Restricted-access sources (Scherbaum & Kuehn 2011, Musson 2012, Pagani et al. 2014) and Rubin (1976) are used only for abstract-/metadata-supported background claims; no inaccessible detailed findings are asserted.
 
 ## 5. Warnings and limitations
 

@@ -58,15 +58,15 @@ The documentation describes several distinct output semantics:
 
 **“The 2020 European Seismic Hazard Model: overview and results.”** *Natural Hazards and Earth System Sciences*, 24, 3049–3073. DOI: https://doi.org/10.5194/nhess-24-3049-2024
 
-This paper presents the European Seismic Hazard Model 2020 and its model structure, logic-tree choices and computational results.
+This paper presents the European Seismic Hazard Model 2020 and its model structure, logic-tree choices and computational results. Section 6 describes 10,000 sampled end branches, weighted mean and quantile outputs, and the computational consequences of collapsing parts of the earlier ESHM13 logic tree. The article also states that the OpenQuake engine was continuously enhanced during model development and makes the configuration and input files publicly available.
 
-**Relevance:** a recent, large-scale European application of probabilistic seismic hazard modelling and OpenQuake-based computational workflows. It provides domain context, not direct prior art on omitted zero-loss risk realizations.
+**Relevance:** a recent, large-scale European application of probabilistic seismic hazard modelling and OpenQuake-based computational workflows. It demonstrates that ensemble quantiles and computational choices are material to the reported uncertainty range. It is domain context, not direct prior art on omitted zero-loss risk realizations.
 
 ### Markušić et al. (2026)
 
 **“Probabilistic seismic hazard analysis for Croatia: hazard mapping and Eurocode 8 implications.”** *Bulletin of Earthquake Engineering*, 24, 9539–9579. DOI: https://doi.org/10.1007/s10518-026-02691-7
 
-This recent application uses OpenQuake, logic-tree model alternatives and weighted realizations in a national hazard assessment. The authors identify the source model and its validation, rather than the OpenQuake computational workflow, as the main scientific contribution.
+This open-access study was published on 17 September 2026 and subsequently updated following a correction on 14 October 2026. It uses the OpenQuake Engine, a five-model ground-motion logic tree and weighted branches in a national hazard assessment. The authors explicitly identify the Croatia-specific source model and its validation, rather than the OpenQuake computational workflow, as the main scientific contribution.
 
 **Relevance:** current applied context for weighted realizations in OpenQuake. It reinforces the distinction between a scientific model contribution and correctness of the computational pipeline. It does not investigate the zero-loss omission defect.
 
@@ -86,9 +86,9 @@ Rubin establishes conditions under which the process generating missing data can
 
 **“Sample Quantiles in Statistical Packages.”** *The American Statistician*, 50(4), 361–365. DOI: https://doi.org/10.1080/00031305.1996.10473566
 
-This paper compares different sample-quantile definitions used by statistical packages and argues that the chosen definition should be made explicit.
+This paper compares different sample-quantile definitions used by statistical packages and argues that the chosen definition should be made explicit. The author's current page also records later corrections to details of the original article; this study uses it only for the general point that quantile conventions differ, not as authority for a particular weighted-quantile formula.
 
-**Relevance:** OpenQuake has more than one quantile calculation path. Its general weighted-quantile helper interpolates over cumulative weights, whereas the corrected scenario-risk path uses an inverted-CDF approach over event-level weights. The paper must not treat these as interchangeable.
+**Relevance:** OpenQuake has more than one quantile calculation path. Its general weighted-quantile helper interpolates over cumulative weights, whereas the corrected scenario-risk path uses an inverted-CDF approach over event-level weights. The paper must not treat these as interchangeable. Hyndman and Fan's paper concerns sample quantiles generally, not specifically OpenQuake's weighted algorithms.
 
 ## 5. Scientific-software verification
 
@@ -125,3 +125,20 @@ The paper should:
 4. Distinguish implicit zero, explicit zero, NaN, threshold-discarded loss and unavailable computation.
 5. State the quantile definition used by each implementation.
 6. Limit its novelty claim to the longitudinal case synthesis and cross-path verification evidence.
+
+
+## 9. Full-text access and review record
+
+| Source | Access reviewed | Use in manuscript |
+|---|---|---|
+| Scherbaum & Kuehn (2011) | Publisher abstract/metadata; full text restricted | Branch weights have a probabilistic interpretation; no detailed claims from inaccessible sections |
+| Musson (2012) | Publisher abstract/metadata; full text restricted | Branch weight interpretation; no detailed claims from inaccessible sections |
+| Gerstenberger et al. (2020) | Full open-access text reviewed | Logic-tree and ensemble uncertainty framing |
+| Danciu et al. (2024) | Full open-access text reviewed, including Section 6 and code/data availability | 10,000 end-branch samples, weighted summaries, computational constraints and OpenQuake workflow context |
+| Markušić et al. (2026) | Full open-access text reviewed, including abstract and scope discussion | Current application; explicit distinction between scientific source-model contribution and established computational workflow |
+| Pagani et al. (2014) | Publisher abstract/metadata and accessible secondary full-text record | OpenQuake system background only |
+| Rubin (1976) | Bibliographic metadata and abstract-level context | Boundary reference distinguishing unknown missing data from known implicit zero |
+| Hyndman & Fan (1996) | Full PDF reviewed; later author-noted corrections checked | General quantile-definition differences only |
+| Lin et al. (2018) | Full PMC author manuscript reviewed | Metamorphic testing and relation-based scientific software verification |
+
+The accessible full texts support the claims assigned to them. For restricted sources, the manuscript deliberately limits statements to what the abstract and bibliographic record support.

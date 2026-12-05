@@ -20,7 +20,7 @@ The contribution is not a new estimator or a new theory of zero-inflated data. I
 
 ## 1. Introduction
 
-Probabilistic seismic risk calculations propagate uncertainty through sets of model realizations. In logic-tree formulations, branch weights carry a probabilistic interpretation; they are not merely normalization factors. Scherbaum and Kuehn argue that summing branch weights to one is not sufficient unless the probability framework is also specified [1]. Musson discusses the interpretation of a branch weight as the probability that its model is the best among those considered [2]. Broader reviews of probabilistic seismic hazard analysis describe how epistemic uncertainty and model alternatives enter national and regional hazard models [3]. Recent ESHM20 synthesis and a 2026 Croatia hazard-model application illustrate contemporary OpenQuake use with logic trees and weighted realizations [4,5]. These studies focus on hazard-model construction and scientific results, not the cross-path zero-loss output defect examined here.
+Probabilistic seismic risk calculations propagate uncertainty through sets of model realizations. In logic-tree formulations, branch weights carry a probabilistic interpretation; they are not merely normalization factors. Scherbaum and Kuehn argue that summing branch weights to one is not sufficient unless the probability framework is also specified [1]. Musson discusses the interpretation of a branch weight as the probability that its model is the best among those considered [2]. Broader reviews of probabilistic seismic hazard analysis describe how epistemic uncertainty and model alternatives enter national and regional hazard models [3]. Recent ESHM20 synthesis and a 2026 Croatia hazard-model application illustrate contemporary OpenQuake use with logic trees and weighted realizations [4,5]. The ESHM20 study reports 10,000 end-branch samples and publishes weighted mean and quantile summaries; it also explains that earlier computational constraints led to collapsed logic-tree calculations and a narrower uncertainty range [4]. This is not the zero-row defect studied here, but it illustrates why preserving the ensemble structure is part of the scientific result. The Croatia study explicitly identifies its source model, rather than the OpenQuake workflow, as its primary scientific contribution [5]. These studies provide context, not direct prior art on the cross-path zero-loss output defect examined here.
 
 At the same time, risk engines have strong reasons to avoid storing every zero-valued intermediate result. A realization may produce no loss for a particular aggregation tag, loss type or return period. Omitting such a row can reduce storage and processing costs. The optimization is valid only if later stages reconstruct the same mathematical object that would have been obtained from a dense representation.
 
@@ -235,7 +235,7 @@ OpenQuake's 2022 and 2026 corrections show that this is not a new statistical pr
 
 ## References
 
-[1] Scherbaum, F., and Kuehn, N. M. (2011). “Logic Tree Branch Weights and Probabilities: Summing up to One Is Not Enough.” *Earthquake Spectra*, 27(4). https://doi.org/10.1193/1.3652744
+[1] Scherbaum, F., and Kuehn, N. M. (2011). “Logic Tree Branch Weights and Probabilities: Summing up to One Is Not Enough.” *Earthquake Spectra*, 27(4), 1237–1251. https://doi.org/10.1193/1.3652744
 
 [2] Musson, R. (2012). “On the Nature of Logic Trees in Probabilistic Seismic Hazard Assessment.” *Earthquake Spectra*, 28(3), 1291–1296. https://doi.org/10.1193/1.4000062
 
