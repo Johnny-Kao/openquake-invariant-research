@@ -69,9 +69,9 @@ The GREEN runners have a comparable resource envelope but different CPU models a
 
 ### Artifacts
 
-- RED: [artifact 15912665315](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47471919347)
-- GREEN 1: [artifact 15912490964](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47471919347)
-- GREEN 2: [artifact 15911269280](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47471919347)
+- RED: [artifact 15912665315](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47471919347/artifacts/15912665315)
+- GREEN 1: [artifact 15912490964](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47471919347/artifacts/15912490964)
+- GREEN 2: [artifact 15911269280](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47471919347/artifacts/15911269280)
 
 Each artifact contains runner identity JSON, runner diagnostics, pip-freeze output and the raw test logs for its job.
 
