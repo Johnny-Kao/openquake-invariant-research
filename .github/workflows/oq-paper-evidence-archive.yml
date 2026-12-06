@@ -1,0 +1,92 @@
+name: Preserve OQ working paper evidence
+on:
+  push:
+    branches: [evidence/oq11-working-paper]
+    paths:
+      - '.github/workflows/oq-paper-evidence-archive.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  archive:
+    if: github.ref == 'refs/heads/evidence/oq11-working-paper'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Archive exact relied-upon public workflow artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=research/openquake/archive
+          mkdir -p "$root/actions" "$root/upstream" "$root/code"
+          for run in 47471919347 47473520351 47690117026; do
+            dir="$root/actions/$run"
+            mkdir -p "$dir"
+            gh api "repos/$GH_REPO/actions/runs/$run" --jq '{id,html_url,head_sha,conclusion,created_at,updated_at}' > "$dir/run.json"
+            gh api "repos/$GH_REPO/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[]|{id,name,conclusion,html_url,started_at,completed_at}]' > "$dir/jobs.json"
+            gh api "repos/$GH_REPO/actions/runs/$run/artifacts?per_page=100" --jq '[.artifacts[]|{id,name,digest,size_in_bytes,expired}]' > "$dir/artifacts.json"
+            test "$(jq length "$dir/artifacts.json")" -eq 3
+            jq -e 'all(.[]; .expired == false)' "$dir/artifacts.json" >/dev/null
+            gh run download "$run" --repo "$GH_REPO" --dir "$dir/raw"
+            test "$(find "$dir/raw" -name runner-identity.json | wc -l)" -eq 3
+            test "$(find "$dir/raw" -name pip-freeze.txt | wc -l)" -eq 3
+          done
+          for n in 7584 12195 12200 12017; do
+            gh api "repos/gem/oq-engine/pulls/$n" --jq '{number,title,body,html_url,created_at,merged_at,merge_commit_sha,user:{login:.user.login},base:{sha:.base.sha},head:{sha:.head.sha}}' > "$root/upstream/pr-$n.json"
+            gh api --paginate "repos/gem/oq-engine/pulls/$n/files?per_page=100" --jq '.[] | select(.filename|test("(^openquake/.*(\\.py)$)|(^doc/release-notes/)")) | {filename,status,patch}' > "$root/upstream/pr-$n-relevant-patches.jsonl"
+            gh api --paginate "repos/gem/oq-engine/issues/$n/comments?per_page=100" --jq '.[] | {id,html_url,created_at,body,user:{login:.user.login}}' > "$root/upstream/pr-$n-comments.jsonl"
+          done
+          gh api "repos/gem/oq-engine/issues/12198" --jq '{number,title,body,html_url,created_at,closed_at,user:{login:.user.login}}' > "$root/upstream/issue-12198.json"
+          gh api --paginate "repos/gem/oq-engine/issues/12198/comments?per_page=100" --jq '.[]|{id,html_url,created_at,body,user:{login:.user.login}}' > "$root/upstream/issue-12198-comments.jsonl"
+          for sha in 91ea6e91c7b7f0b423a39d9135d998cc3076436d e7e5cfbcec8739661e098e9dbd2bdd49c98bb089 98d7983dcfdc2b1433a429f22777b5287f379944; do
+            git cat-file -e "$sha^{commit}"
+            dir="$root/code/$sha"
+            mkdir -p "$dir"
+            for file in .github/workflows/oq11-native-research.yml .github/workflows/oq-paper-expansion.yml research/openquake/experiment-protocol-run8-frozen.md research/openquake/experiment-protocol.md research/openquake/expansion-protocol.md research/openquake/scripts/capture_runner_identity.py research/openquake/tests/test_probability_mass_contract.py research/openquake/tests/test_scenario_dense_oracle.py openquake/calculators/tests/test_sparse_realization_research.py openquake/calculators/tests/oq11_research_test.py openquake/calculators/tests/oq11_second_fixture_test.py openquake/calculators/post_risk.py openquake/hazardlib/stats.py requirements-py313-linux64.txt requirements-aelo-py-linux64.txt; do
+              if git cat-file -e "$sha:$file" 2>/dev/null; then
+                mkdir -p "$dir/$(dirname "$file")"
+                git show "$sha:$file" > "$dir/$file"
+              fi
+            done
+          done
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          root=Path("research/openquake/archive/actions")
+          allowed={"runner-identity.json","runner-diagnostics.txt","pip-freeze.txt","red.log","native-tests-repeat-1.log","native-tests-repeat-2.log","mathematical-contract-tests.log","calculator-controls.log","ruff.log","scenario.log","upstream-test.log","second-fixture.log"}
+          patterns=[r"gh[pousr]_[A-Za-z0-9]{20,}",r"github_pat_[A-Za-z0-9_]{20,}",r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",r"(?i)https?://[^/\s:@]+:[^/\s@]+@"]
+          for path in root.glob("*/raw/**/*"):
+              if not path.is_file():
+                  continue
+              if path.name not in allowed:
+                  raise SystemExit(f"Unexpected artifact file: {path.name}")
+              text=path.read_text(encoding="utf-8")
+              if any(re.search(p,text) for p in patterns):
+                  raise SystemExit(f"Potential credential in {path.name}; review required")
+          PY
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib,json
+          root=Path("research/openquake/archive")
+          files=[p for p in sorted(root.rglob("*")) if p.is_file() and p.name not in {"FILE_HASHES.sha256","SOURCE_MANIFEST.json"}]
+          manifest=[{"path":str(p.relative_to(root)),"sha256":hashlib.sha256(p.read_bytes()).hexdigest(),"size":p.stat().st_size} for p in files]
+          (root/"SOURCE_MANIFEST.json").write_text(json.dumps({"scope":"OpenQuake working paper, relied-upon public source and functional experiments","runs":[47471919347,47473520351,47690117026],"files":manifest},indent=2)+"\n")
+          (root/"FILE_HASHES.sha256").write_text("".join(f"{x['sha256']}  {x['path']}\n" for x in manifest))
+          print("Preserved",len(files),"files")
+          PY
+          (cd "$root" && sha256sum --check FILE_HASHES.sha256)
+      - name: Commit durable evidence to isolated archive branch
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/openquake/archive
+          git diff --cached --quiet || git commit -m "Preserve relied-upon OQ working paper evidence"
+          git push origin HEAD:refs/heads/evidence/oq11-working-paper
