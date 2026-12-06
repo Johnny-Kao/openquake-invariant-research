@@ -15,6 +15,12 @@
 | C11 | The reported q95 change in Issue #12198 is independently reproduced here | Issue #12198 only | Not established; attribute as issue-author report |
 | C12 | The fixes materially changed production risk decisions at scale | No production portfolio was reprocessed | Not established; do not claim |
 
+| C13 | Second native fixture has unequal weights and independently verified sparse means | Expansion run 47690117026, job 146210420103 | 110 mean groups; 40 sparse; 6 positive sparse; 330 extracted rows; 4 CSVs generated; 2 tests passed |
+| C14 | The scenario omission mechanism reproduces independently on upstream pre-fix source | Expansion run 47690117026, jobs 146210420089 / 146210419936 | 3 expected RED assertion failures, 3 GREEN passes; 2 original upstream passes |
+| C15 | The 48 corrected scenario quantiles agree with an explicitly dense event oracle | Same expansion run, GREEN log | 3 omissions × 2 groups × 8 probabilities; synthetic losses only |
+| C16 | Q(0.4) values change from 63, 63, 21 to 49, 14, 0 | Expansion RED/GREEN raw logs and run record | Arbitrary synthetic loss units; not original issue results |
+| C17 | Cross-path equality is not a fully independent numerical oracle | Test source: shared statistical helpers and independent weighted means | Bound the claim; do not infer all statistics independently verified |
+
 ## Source links
 
 - [Scherbaum & Kuehn (2011)](https://doi.org/10.1193/1.3652744)
@@ -25,3 +31,6 @@
 - [Issue #12198](https://github.com/gem/oq-engine/issues/12198)
 - [PR #12200](https://github.com/gem/oq-engine/pull/12200)
 - [Run #8](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47471919347); [Run #11](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47473520351)
+
+- [Expansion run](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47690117026)
+- [Expansion evidence record](evidence/run-47690117026.md)

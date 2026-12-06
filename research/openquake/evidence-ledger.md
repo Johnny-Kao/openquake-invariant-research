@@ -128,6 +128,10 @@ Each artifact contains runner identity JSON, runner diagnostics, pip-freeze outp
 
 - The q95 comparison in Issue #12198 is an issue author's report, not an independent reproduction in this research branch.
 - PR #12200 is an independent maintainer contribution, not a Johnny Kao contribution.
-- The current native test is a controlled QA fixture, not a production earthquake portfolio.
-- The research branch's CI verifies the #12195 path and cross-output consistency; it does not independently rerun the #12200 scenario-risk test.
+- The two event-based native fixtures and the synthetic scenario inputs are controlled tests, not production earthquake portfolios.
+- The original CI verifies #12195. The expansion independently verifies the #12200 native function on synthetic inputs; the issue author's original 600-event case remains unreproduced.
 - No production impact, cross-project prevalence or broad failure rate has been established.
+
+## 8. Expansion evidence — 7 December 2026
+
+See [the expansion run record](evidence/run-47690117026.md). The run completed successfully; 3 expected scenario RED failures, 3 scenario GREEN passes, 2 upstream regression parameters and 2 second-fixture tests passed. The second fixture yielded 110 mean groups, 40 sparse groups, 6 positive sparse groups, 330 extracted rows and 4 CSVs. The 48 corrected scenario quantile comparisons matched the dense oracle. The expansion's artifacts are subject to 90-day retention and require preservation before publication.

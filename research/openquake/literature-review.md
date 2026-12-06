@@ -142,3 +142,7 @@ The paper should:
 | Lin et al. (2020) | Full PMC author manuscript reviewed | Metamorphic testing and relation-based scientific software verification |
 
 The accessible full texts support the claims assigned to them. For restricted sources, the manuscript deliberately limits statements to what the abstract and bibliographic record support.
+
+## Additional source-access review (7 December 2026)
+
+Rubin (1976), printed pp. 581–582, inspected in the publicly accessible scan at https://people.csail.mit.edu/jrennie/trg/papers/rubin-missing-76.pdf. Its summary and Section 2 support the restricted missing-data boundary claim; no full-article review is claimed. Pagani et al. (2014), pp. 692–693, author-uploaded text at https://www.researchgate.net/publication/265843096_OpenQuake_Engine_An_Open_Hazard_and_Risk_Software_for_the_Global_Earthquake_Model, supports the specific historical emphasis on reproducibility and testing. Musson's publisher abstract was rechecked. Restricted full texts remain a limitation, not a basis for asserting detailed findings.

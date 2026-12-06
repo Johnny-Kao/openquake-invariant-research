@@ -1,8 +1,8 @@
 # Scholarly QC — OpenQuake Working Paper
 
-**Review version:** 0.4  
+**Review version:** 0.5  
 **Review date:** 7 December 2026  
-**Status:** Conditional pass for continued drafting; not Content Lock.
+**Status:** Empirical and claim-evidence review complete within the stated scope; conditional scholarly QC, not Content Lock.
 
 ## 1. Research question and contribution
 
@@ -62,23 +62,33 @@ Run #9 is excluded: the runner-identity capture script was missing from the docu
 
 - [x] PytestConfigWarning for DJANGO_SETTINGS_MODULE is recorded; the standalone mathematical tests do not require Django.
 - [x] Dependency deprecation warnings under Python 3.13.18 are recorded as pre-existing and outside changed code.
-- [x] Only one OpenQuake QA fixture was used.
+- [x] Two native event-based QA fixtures were executed; case_05 contains 40 sparse groups including six with a positive mean.
 - [x] No production portfolio was reprocessed.
-- [x] The #12200 scenario-risk path was source-reviewed but not independently rerun in this research branch.
+- [x] #12200 independently verified on exact upstream parent/merge with three synthetic omission cases; 48 GREEN quantile comparisons and two original regression parameters passed. Original 600-event example remains attributed and unreproduced.
 - [x] Windows/macOS and full upstream CI matrices were not tested.
 - [x] Cross-project prevalence is not established.
 
-## 6. Remaining work before Content Lock
+## 6. Final evidence and language review
 
-1. Review full text of all cited academic sources and verify page-level support for every claim.
-2. Decide whether a second native QA fixture is necessary to broaden the empirical case.
-3. Independently reproduce the #12200 scenario-risk quantile test if the paper retains it as a full case study; otherwise narrow it to source-history evidence.
-4. Conduct a final line-by-line Claim-Evidence Map audit.
-5. Complete language, structure and reference-format QC.
-6. Obtain user review and approval before Content Lock.
+The expansion run completed successfully (see evidence/run-47690117026.md). Its raw logs were audited against the numerical statements in Section 5. All reported test counts and selected quantile values are traceable. The manuscript distinguishes independently computed means/quantiles from agreement across output paths, and differentiates original issue results from synthetic research results. No cross-hardware performance or production prevalence claims are made. The 2022 correction is source-history evidence only. The first-path hardware cohort label is an internal rubric, not proof of same physical host.
 
-No PDF, SSRN package or publication metadata has been finalized.
+| Dimension | Status | Notes |
+|---|---|---|
+| Research question | PASS | Bounded sparse weighted-ensemble semantics |
+| Contribution / novelty | PASS (moderate) | Longitudinal synthesis plus two-path verification, not new probability theory |
+| Literature coverage / recency | CONDITIONAL | Targeted search only; restricted source access; closest scholarly overlap not exhaustively excluded |
+| Citation relevance | PASS for reviewed claims | Source-bound claims; [6] now used explicitly |
+| Citation authenticity | CONDITIONAL | Prior metadata audit retained; full final reference check and restricted access limitations remain |
+| Claim support | PASS for empirical claims | Claims C01–C17; raw expansion logs and reference audit |
+| Methodological validity | PASS within scope | Two native event-based fixtures; exact scenario parent/merge; no performance claim |
+| Reproducibility | CONDITIONAL | Pinned code and protocol, run records and artifacts exist; durable archive still required |
+| Limitations / overclaim | PASS | Synthetic and QA-only results; no original issue rerun or prevalence claim |
+| Internal consistency | PASS for revised research scope | Separate quantile definitions; q=1 boundary stated |
+| Submission suitability | PENDING | User approval and evidence-preservation/formatting phases |
 
-## 7. Expansion in progress
+## 7. Remaining gates
 
-The case_05 output-contract test and an independent three-parameter scenario-risk dense oracle have been committed. Their GitHub Actions run is [47690117026](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47690117026). Results are not claimed before raw-log review. See reference-audit.md for the bibliographic and claim-boundary audit. Restricted full-text access and the absence of a systematic database search remain explicit limitations.
+- Restricted full texts of Scherbaum & Kuehn and Musson remain unavailable. Relevant Rubin pages and Pagani introduction were accessed; no unsupported full-text review is claimed.
+- Final citation authenticity audit, language review and user approval before Content Lock.
+- Preserve expiring Actions artifacts in the evidence-preservation phase.
+- No PDF, SSRN package or publication metadata has been finalized.

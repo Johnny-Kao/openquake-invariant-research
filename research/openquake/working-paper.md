@@ -3,14 +3,14 @@
 ## Probability-Measure Preservation Across OpenQuake Risk Aggregation Paths
 
 **Working Paper — research draft**  
-**Version:** 0.4, 7 December 2026  
-**Status:** Phase 2 draft; empirical validation in progress
+**Version:** 0.5, 7 December 2026  
+**Status:** empirical validation complete for the stated scope; scholarly review candidate
 
 ## Abstract
 
 Probabilistic risk engines often store sparse intermediate outputs. When a realization produces no loss for a particular aggregation group, the corresponding row may be absent rather than explicitly stored as zero. This representation is efficient, but it creates a correctness obligation: downstream statistics must preserve the realization's original probability weight. If an implementation filters to the rows that exist and renormalizes their weights, it estimates a conditional distribution over the observed subset rather than the intended ensemble.
 
-This paper examines that failure mode through a longitudinal case study of OpenQuake. Three merged changes, spanning 2022 and 2026, address related omissions in different calculation paths: tabular statistical aggregation, stored aggregate loss-curve statistics, and scenario-risk quantiles. The cases show that the underlying statistical principle was already implemented in one path, yet was not consistently carried into independently implemented paths. We formalize the relevant measure-preservation condition, derive the effects on means, variances and quantiles, and evaluate a cross-path verification strategy that compares stored Datastore arrays, independent extraction results and exported CSV files. A GitHub-hosted RED/GREEN experiment reproduces the pre-fix failure and validates the corrected implementation.
+This paper examines that failure mode through a longitudinal case study of OpenQuake. Three merged changes, spanning 2022 and 2026, address related omissions in different calculation paths: tabular statistical aggregation, stored aggregate loss-curve statistics, and scenario-risk quantiles. The cases show that the underlying statistical principle was already implemented in one path, yet was not consistently carried into independently implemented paths. We formalize the relevant measure-preservation condition, derive the effects on means, variances and quantiles, and evaluate a cross-path verification strategy that compares stored Datastore arrays, independent extraction results and exported CSV files. GitHub-hosted RED/GREEN experiments reproduce the defects in the aggregate-curve and scenario-quantile paths and validate their respective corrections. A second native event-based fixture broadens the output-consistency evidence to unequally weighted realizations.
 
 The contribution is not a new estimator or a new theory of zero-inflated data. It is a bounded software-correctness case study: sparse omission of known zero contributions can silently change the probability measure, and correctness should therefore be tested across the full calculation and output pipeline rather than only within individual functions.
 
@@ -26,7 +26,7 @@ At the same time, risk engines have strong reasons to avoid storing every zero-v
 
 A failure occurs when a downstream function treats the rows that remain as the complete statistical sample. If it selects only the recorded realizations and renormalizes their weights to sum to one, it removes the probability mass associated with omitted zero-loss realizations. The program can complete normally and produce plausible-looking results, but the output no longer represents the intended ensemble.
 
-OpenQuake provides a useful case because its public history contains several corrections of this general kind. A 2022 change corrected weighted aggregation in a shared statistics helper. In 2026, a separate storage path for aggregate loss-curve statistics required a similar correction, and a further scenario-risk quantile path required an explicit zero-loss contribution for entirely absent realization groups. These are related cases, not identical implementations.
+OpenQuake was developed as an open scientific engine with an emphasis on reproducibility, testing and community-based development [6]. It provides a useful case because its public history contains several corrections of this general kind. A 2022 change corrected weighted aggregation in a shared statistics helper. In 2026, a separate storage path for aggregate loss-curve statistics required a similar correction, and a further scenario-risk quantile path required an explicit zero-loss contribution for entirely absent realization groups. These are related cases, not identical implementations.
 
 The research question is:
 
@@ -191,7 +191,7 @@ T_{\mathrm{stored}}
 
 provided the three outputs represent the same aggregation, realization set, weights and statistic definition.
 
-The research branch tests the existing event-based-risk QA case and performs the following checks:
+The first native event-based-risk QA fixture (case_01, job_ins.ini) performs the following checks:
 
 1. Reconstruct the weighted result independently from the realization-level aggregate-curve rows.
 2. Compare every extracted statistic with the corresponding stored Datastore statistic.
@@ -205,7 +205,31 @@ Run #8 provided the first controlled cross-hardware confirmation: the pre-fix re
 
 Run #11 repeated the experiment under the same frozen protocol. The pre-fix RED failure was reproduced on an Intel Xeon 6975P-C runner; the corrected implementation passed on two independent GREEN runners, one Intel Xeon 6975P-C and one AMD EPYC 7763. Each GREEN runner repeated the native suite twice and passed all mathematical, calculator-control and lint checks [16]. The Intel RED/GREEN pair shared the same CPU model, kernel, OS, Python version and resource envelope. A second matched AMD EPYC 7763 cohort is available across Run #8 RED and Run #11 GREEN 1. The baseline and corrected requirements files are byte-identical; the editable OpenQuake source checkout is the intended code variable.
 
-This is Level A matched-hardware functional regression evidence. It is not a performance benchmark and does not establish a full Windows/macOS matrix.
+The recorded hardware cohorts support functional regression corroboration under the project's internal evidence rubric. Matching CPU and kernel descriptions does not prove identical physical hosts. The evidence is not a performance benchmark and does not establish a full Windows/macOS matrix.
+
+### 5.1 Second native event-based fixture
+
+A second existing event-based-risk QA fixture (case_05, job.ini) was executed without altering its configured minimum-loss threshold. Its realization weights were approximately 0.9 and 0.1. The independent reconstruction compared 110 finite weighted mean groups with the stored Datastore results. Forty groups had omitted realization rows, including six with a positive reconstructed mean. All 330 extracted statistic rows agreed with their corresponding stored arrays within the stated numerical tolerance. Four CSV files were generated, and the existing case_05 golden-file regression also passed. Both tests passed in the expansion workflow [18].
+
+This extends the first fixture to unequal weights and a different aggregation configuration. The second fixture checks the means independently and the remaining statistics by cross-path comparison; it does not independently calculate every statistic, nor does it establish that the four generated CSV files were individually compared cell-by-cell by the new test. The existing golden-file test supplies a separate export control.
+
+### 5.2 Independent scenario-risk quantile oracle
+
+To test the distinct scenario-risk path in Section 4.3, the same research-only test was executed against the exact upstream merge of PR #12200 (e6ca9bbf20b62caff36c33f9fc651c07548187ff) and its first parent (dd53467e8ae516c2e801c6fcafb49745a02e622e). No upstream production code was altered. The test used three realizations with weights 0.2, 0.3 and 0.5 and event counts 3, 5 and 4. Each event carried its realization weight divided by the number of events in that realization. For each omission case, one aggregation group omitted all events of a single realization, while a second group retained the full ensemble as a control. An explicit dense vector including the known zero losses was evaluated using NumPy's weighted inverted-CDF quantile.
+
+All three omission cases failed on the pre-fix source with the expected numerical assertion, and all three passed on the corrected source. The corrected results agreed with the dense reference at eight probabilities for each of two aggregation groups in each omission case (48 comparisons). The two original upstream regression parameters also passed [18]. Selected results for the 40th percentile, Q(0.4), are shown below.
+
+| Omitted realization weight | Pre-fix Q(0.4) | Corrected Q(0.4) | Dense reference Q(0.4) |
+|---:|---:|---:|---:|
+| 0.2 | 63 | 49 | 49 |
+| 0.3 | 63 | 14 | 14 |
+| 0.5 | 21 | 0 | 0 |
+
+These are synthetic event-loss units, not monetary estimates for an actual earthquake. The zero result at omitted weight 0.5 illustrates the importance of retaining a zero atom in the full distribution. At other probabilities, the error may differ in magnitude or be absent. The original 600-event issue example was not rerun. The RED and GREEN runners used different CPU models; their results are treated as cross-hardware functional corroboration rather than matched-hardware evidence.
+
+### 5.3 Interpretation of the verification evidence
+
+Cross-output equality alone cannot exclude a shared error in the statistical helper. Here the independently reconstructed weighted means and the explicit dense event quantile oracle supplement the Datastore/extraction/CSV checks. The expansion confirms two distinct computation paths under controlled inputs; the 2022 case remains source-history evidence. No new defect prevalence or performance estimate follows from these tests.
 
 The verification approach is consistent with metamorphic testing for scientific software: related executions are compared through a relation that should hold even when a complete external oracle is difficult to obtain [9].
 
@@ -223,11 +247,11 @@ Third, regression tests should span output boundaries. Datastore values, extract
 
 ## 7. Limitations and novelty boundary
 
-This is a single-system, historical case study. It does not estimate how frequently this defect occurs across scientific software, nor does it quantify its prevalence in production seismic-risk portfolios. The numerical examples are drawn from public issue and pull-request records and a controlled QA fixture; no production model dataset was reprocessed.
+This is a single-system, historical case study. It does not estimate how frequently this defect occurs across scientific software, nor does it quantify its prevalence in production seismic-risk portfolios. The numerical examples are drawn from public issue and pull-request records and two controlled native event-based QA fixtures and synthetic event-level scenario inputs; no production model dataset was reprocessed.
 
 The probability-mixture derivations are standard consequences of weighted probability theory. The paper does not propose a new mean, variance or quantile estimator. The contribution is the synthesis of multiple OpenQuake implementation paths, the explicit distinction between absent-zero and unknown-missing semantics, and a reproducible cross-path verification strategy.
 
-The present GitHub CI covers Ubuntu 24.04 and Python 3.13. It does not constitute a full Windows/macOS matrix or an independent validation of every OpenQuake calculator.
+The present GitHub CI covers Ubuntu 24.04 and Python 3.13. The scenario experiments compare different hardware cohorts and exercise three omission cases, not a representative sample of real-world seismic portfolios. It does not constitute a full Windows/macOS matrix or an independent validation of every OpenQuake calculator.
 
 ## 8. Conclusion
 
@@ -272,3 +296,5 @@ OpenQuake's 2022 and 2026 corrections show that this is not a new statistical pr
 [16] Research validation repository, GitHub Actions Run #11. https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47473520351
 
 [17] Markušić, S., et al. (2026). Correction: Probabilistic seismic hazard analysis for Croatia: hazard mapping and Eurocode 8 implications. *Bulletin of Earthquake Engineering*, 24, 12433. https://doi.org/10.1007/s10518-026-02706-3
+
+[18] Research validation repository, OQ Paper Expansion, GitHub Actions run 47690117026. https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47690117026
