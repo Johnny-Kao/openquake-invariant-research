@@ -1,0 +1,82 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.0.3, pluggy-1.6.0 -- /opt/hostedtoolcache/Python/3.13.18/x64/bin/python
+cachedir: .pytest_cache
+rootdir: /home/runner/work/openquake-invariant-research/openquake-invariant-research
+configfile: pytest.ini
+collecting ... collected 3 items
+
+openquake/calculators/tests/test_sparse_realization_research.py::SparseRealizationTest::test_sparse_curve_mean OQ11 events per realization: [24 17]
+OQ11 native sparse curve rows:
+  agg_id  rlz_id  loss_id  return_period       loss
+      1       0        2             30   0.000000
+      1       0        2             60   0.000000
+      1       0        2            120   0.000000
+      1       0        2            240   0.000000
+      1       0        2            480 207.801575
+      1       0        2            960 462.342102
+OQ11 individual: [[  0.           0.           0.           0.         207.80157471
+  462.34210205]
+ [  0.           0.           0.           0.           0.
+    0.        ]]
+OQ11 stored: [  0.           0.           0.           0.         103.90078735
+ 231.17105103]
+OQ11 independent weighted mean: [  0.           0.           0.           0.         103.90078735
+ 231.17105103]
+PASSED
+openquake/calculators/tests/oq11_research_test.py::SparseRealizationTestCase::test_oq11_native OQ11 group='A\tRM' nonstructural rp=30 rows=1 expected=0 stored=0 extracted=0
+OQ11 group='A\tRM' nonstructural rp=60 rows=1 expected=0 stored=0 extracted=0
+OQ11 group='A\tRM' nonstructural rp=120 rows=1 expected=0 stored=0 extracted=0
+OQ11 group='A\tRM' nonstructural rp=240 rows=1 expected=0 stored=0 extracted=0
+OQ11 group='A\tRM' nonstructural rp=480 rows=1 expected=103.900787 stored=103.900787 extracted=103.900787
+OQ11 group='A\tRM' nonstructural rp=960 rows=1 expected=231.171051 stored=231.171051 extracted=231.171051
+OQ11 group='A\tRM' structural rp=30 rows=2 expected=0 stored=0 extracted=0
+OQ11 group='A\tRM' structural rp=60 rows=2 expected=0 stored=0 extracted=0
+OQ11 group='A\tRM' structural rp=120 rows=2 expected=0 stored=0 extracted=0
+OQ11 group='A\tRM' structural rp=240 rows=2 expected=338.239449 stored=338.239441 extracted=338.239441
+OQ11 group='A\tRM' structural rp=480 rows=2 expected=629.308701 stored=629.308716 extracted=629.308716
+OQ11 group='A\tRM' structural rp=960 rows=2 expected=983.055145 stored=983.055176 extracted=983.055176
+OQ11 group='A\tRM' structural+nonstructural_ins rp=30 rows=1 expected=0 stored=0 extracted=0
+OQ11 group='A\tRM' structural+nonstructural_ins rp=60 rows=1 expected=0 stored=0 extracted=0
+OQ11 group='A\tRM' structural+nonstructural_ins rp=120 rows=1 expected=0 stored=0 extracted=0
+OQ11 group='A\tRM' structural+nonstructural_ins rp=240 rows=1 expected=74.6284637 stored=74.6284637 extracted=74.6284637
+OQ11 group='A\tRM' structural+nonstructural_ins rp=480 rows=1 expected=479.344482 stored=479.344482 extracted=479.344482
+OQ11 group='A\tRM' structural+nonstructural_ins rp=960 rows=1 expected=618.952148 stored=618.952148 extracted=618.952148
+OQ11 group='A\tRC' nonstructural rp=30 rows=2 expected=0 stored=0 extracted=0
+OQ11 group='A\tRC' nonstructural rp=60 rows=2 expected=0 stored=0 extracted=0
+OQ11 group='A\tRC' nonstructural rp=120 rows=2 expected=15.3865767 stored=15.3865767 extracted=15.3865767
+OQ11 group='A\tRC' nonstructural rp=240 rows=2 expected=77.5269756 stored=77.5269775 extracted=77.5269775
+OQ11 group='A\tRC' nonstructural rp=480 rows=2 expected=97.1507244 stored=97.1507263 extracted=97.1507263
+OQ11 group='A\tRC' nonstructural rp=960 rows=2 expected=138.968178 stored=138.96817 extracted=138.96817
+OQ11 group='A\tRC' structural rp=30 rows=2 expected=0 stored=0 extracted=0
+OQ11 group='A\tRC' structural rp=60 rows=2 expected=0 stored=0 extracted=0
+OQ11 group='A\tRC' structural rp=120 rows=2 expected=0 stored=0 extracted=0
+OQ11 group='A\tRC' structural rp=240 rows=2 expected=155.653481 stored=155.653473 extracted=155.653473
+OQ11 group='A\tRC' structural rp=480 rows=2 expected=288.333511 stored=288.333496 extracted=288.333496
+OQ11 group='A\tRC' structural rp=960 rows=2 expected=372.717834 stored=372.717834 extracted=372.717834
+OQ11 group='A\tRC' structural+nonstructural_ins rp=30 rows=2 expected=0 stored=0 extracted=0
+OQ11 group='A\tRC' structural+nonstructural_ins rp=60 rows=2 expected=0 stored=0 extracted=0
+OQ11 group='A\tRC' structural+nonstructural_ins rp=120 rows=2 expected=0 stored=0 extracted=0
+OQ11 group='A\tRC' structural+nonstructural_ins rp=240 rows=2 expected=4.58935642 stored=4.58935642 extracted=4.58935642
+OQ11 group='A\tRC' structural+nonstructural_ins rp=480 rows=2 expected=96.6303482 stored=96.6303482 extracted=96.6303482
+OQ11 group='A\tRC' structural+nonstructural_ins rp=960 rows=2 expected=160.401093 stored=160.401093 extracted=160.401093
+OQ11 CSV/datastore match: /tmp/tmpvyvgsbcn/aggcurves-stats-_4.csv
+OQ11 CSV/datastore match: /tmp/tmpvyvgsbcn/aggcurves-stats-policy-taxonomy_4.csv
+PASSED
+openquake/calculators/tests/oq11_research_test.py::test_sparse_curve_statistics PASSED
+
+=============================== warnings summary ===============================
+../../../../../opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/_pytest/config/__init__.py:1434
+  /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/_pytest/config/__init__.py:1434: PytestConfigWarning: Unknown config option: DJANGO_SETTINGS_MODULE
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../../../../opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/pytz/tzinfo.py:27
+  /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/pytz/tzinfo.py:27: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    _epoch = datetime.utcfromtimestamp(0)
+
+../../../../../opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/dateutil/tz/tz.py:37
+  /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/dateutil/tz/tz.py:37: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    EPOCH = datetime.datetime.utcfromtimestamp(0)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 3 passed, 3 warnings in 3.82s =========================

@@ -1,0 +1,47 @@
+{
+  "experiment": {
+    "baseline_commit_sha": "UNKNOWN",
+    "claim_type": "functional correctness; no performance claim",
+    "distribution_mode": "no",
+    "fixed_commit_sha": "UNKNOWN",
+    "protocol_file": "research/openquake/expansion-protocol.md",
+    "protocol_sha256": "6f1024a27489695afd3030e39fac8d36dd796b8792b999e496dcdb293fefc0ce",
+    "protocol_version": "3.0",
+    "qa_case": "openquake/qa_tests_data/event_based_risk/case_05/job.ini"
+  },
+  "hardware": {
+    "cache_l1d": "64 KiB (2 instances)",
+    "cache_l1i": "64 KiB (2 instances)",
+    "cache_l2": "1 MiB (2 instances)",
+    "cache_l3": "32 MiB (1 instance)",
+    "cpu_model": "AMD EPYC 7763 64-Core Processor",
+    "logical_cpus": 4,
+    "memory_total": "16367492 kB",
+    "numa_nodes": "1",
+    "physical_cores": 2,
+    "sockets": "1"
+  },
+  "run": {
+    "checked_out_source_sha": "98d7983dcfdc2b1433a429f22777b5287f379944",
+    "github_job": "second-fixture",
+    "github_run_attempt": "1",
+    "github_run_id": "47690117026",
+    "image_os": "ubuntu24",
+    "image_version": "20261129.29.1",
+    "runner_arch": "X64",
+    "runner_name": "GitHub Actions 1000025927",
+    "runner_os": "Linux",
+    "workflow_commit_sha": "98d7983dcfdc2b1433a429f22777b5287f379944",
+    "workflow_url": "https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47690117026"
+  },
+  "software": {
+    "kernel": "7.0.0-1020-azure",
+    "os_name": "Ubuntu 24.04.5 LTS",
+    "os_version": "24.04",
+    "pip_freeze_sha256": "e25b8e75564df56d0db0be18e1d933c3a21d6531e32bf4504027f62aa89b9e21",
+    "pip_version": "pip 26.3 from /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/pip (python 3.13)",
+    "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "python": "3.13.18 (main, Oct 26 2026, 14:20:56) [GCC 13.3.0]",
+    "python_implementation": "CPython"
+  }
+}

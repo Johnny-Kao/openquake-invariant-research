@@ -1,0 +1,570 @@
+{
+  "scope": "OpenQuake working paper, relied-upon public source and functional experiments",
+  "runs": [
+    47471919347,
+    47473520351,
+    47690117026
+  ],
+  "files": [
+    {
+      "path": "actions/47471919347/artifacts.json",
+      "sha256": "7785d91ea081178175723d6ad48e8c4fbd5ef9dede2a26f832c7e720d9b1ff72",
+      "size": 531
+    },
+    {
+      "path": "actions/47471919347/jobs.json",
+      "sha256": "3917d890020a3a1b7e65a75f063d501f05d146f989e6876efb036d08c2bd91b9",
+      "size": 835
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-green-1/calculator-controls.log",
+      "sha256": "6532a49295cb2ee0d8e5b2cc91b7c7826ba06bf9bbc4e90d1fdf070c548b40d9",
+      "size": 2257
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-green-1/mathematical-contract-tests.log",
+      "sha256": "d23022f889e2a27835f3cfd9e7d7772594e1f8002b6330480d8d8cd47a41a459",
+      "size": 620
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-green-1/native-tests-repeat-1.log",
+      "sha256": "85d7da68cd38d64e1640babe0521c588068c8a2a113f28cfd0aca7585b2d9003",
+      "size": 6628
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-green-1/native-tests-repeat-2.log",
+      "sha256": "293a554e45c3de2ea0d2f1937a138b14809df973ec59efecdfc79208d32fe3d3",
+      "size": 6628
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-green-1/pip-freeze.txt",
+      "sha256": "72c8d6b411df6a742ecccfabb147dfc1d58c7ffaf49a8997ca4630789fd7743b",
+      "size": 13029
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-green-1/ruff.log",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+      "size": 19
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-green-1/runner-diagnostics.txt",
+      "sha256": "7c8b36b14f342637d61b1c9695b28bc3967d66a720eb91987d39af428f9c7cde",
+      "size": 3915
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-green-1/runner-identity.json",
+      "sha256": "5e417e97a4e0b23e2810c3647fa036b7fa65c1945abda81084d97ff10cc29520",
+      "size": 1926
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-green-2/calculator-controls.log",
+      "sha256": "d813306fb62abf820a363a26a46528328d8a0eed6398df4d625b715643644b4e",
+      "size": 2257
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-green-2/mathematical-contract-tests.log",
+      "sha256": "e510215624c358f3b89bb8a23255b1e7ded295abaa48dabed9c3035fe4e7c12c",
+      "size": 620
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-green-2/native-tests-repeat-1.log",
+      "sha256": "28e838356cd6c784102ecf134221f16db1490c1060a5dfbbcfe0fb6085310de9",
+      "size": 6871
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-green-2/native-tests-repeat-2.log",
+      "sha256": "816b0d43274806f7f7dc1455c7f27d902b3c770586c56153bbd917b15185c741",
+      "size": 6871
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-green-2/pip-freeze.txt",
+      "sha256": "72c8d6b411df6a742ecccfabb147dfc1d58c7ffaf49a8997ca4630789fd7743b",
+      "size": 13029
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-green-2/ruff.log",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+      "size": 19
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-green-2/runner-diagnostics.txt",
+      "sha256": "2326a70a533ca8d00b3b13f3d7db5f20c5559584f9a990533890228b994ddd73",
+      "size": 4003
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-green-2/runner-identity.json",
+      "sha256": "9d0ff8a3fb72c6b745d9fdc941c32edee63283f6a95011667d7cb2f009ac5e62",
+      "size": 1917
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-red/pip-freeze.txt",
+      "sha256": "28d58a77464b90804bffc5677d4481b36a3dae4c960ecccb2f5b94a405fce12e",
+      "size": 13056
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-red/red.log",
+      "sha256": "fdb6656e848394d0a343f45ccba427f0794685d6f20997005697626f9bacb931",
+      "size": 4897
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-red/runner-diagnostics.txt",
+      "sha256": "63cdff1ce8e66b0a5b31854c429e090dad47974a4b282811fbf21a4eb135c59b",
+      "size": 3765
+    },
+    {
+      "path": "actions/47471919347/raw/oq11-run-47471919347-red/runner-identity.json",
+      "sha256": "74e31d297276b95c849db78ba0aa1a41bc07fa37fb6dda9b75a3e69748576558",
+      "size": 1924
+    },
+    {
+      "path": "actions/47471919347/run.json",
+      "sha256": "862b410a60eb3b6f88f90d4786bbf534a2b4a1380e1af48b40990ed26acf4e6b",
+      "size": 265
+    },
+    {
+      "path": "actions/47473520351/artifacts.json",
+      "sha256": "4d77de21bef634cc602b13fdc9e935533a9bd54befb8f1318d10882eff050e2d",
+      "size": 531
+    },
+    {
+      "path": "actions/47473520351/jobs.json",
+      "sha256": "3dc13dfb11fad834a2e13ce1edcab2f9b5131596f5b02561dd07b10f057b2e40",
+      "size": 835
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-green-1/calculator-controls.log",
+      "sha256": "aa5fcc21750a86ca51e2618ee5cacdd432d64dcb358ddb07264fd07fede2e4bb",
+      "size": 2257
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-green-1/mathematical-contract-tests.log",
+      "sha256": "b24c1f7384520d2b2783547367cae9b203cfd44cddfe93f8014e26aa5fc503f2",
+      "size": 620
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-green-1/native-tests-repeat-1.log",
+      "sha256": "d10b281aa657a016057a7e12626cfd36653170e3e5b76f4aa244c3c377e593e3",
+      "size": 6628
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-green-1/native-tests-repeat-2.log",
+      "sha256": "d4ee561ead320696c3481371847bbaad80d32b3fbc9462b26edef09d45f7fd8a",
+      "size": 6628
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-green-1/pip-freeze.txt",
+      "sha256": "217fc6d74e3fc77fc486caa77488259504dce769ee5f69661cf8a0c8f6221913",
+      "size": 13029
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-green-1/ruff.log",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+      "size": 19
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-green-1/runner-diagnostics.txt",
+      "sha256": "525ab25182effc963c2b466197fc6e3ab4ba86054460a798f8937b2397e65ba5",
+      "size": 3765
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-green-1/runner-identity.json",
+      "sha256": "1f0d14f04fbb925ee1de56f2bbc588c4bbf470195e6eaee34e69f0df1982d3fc",
+      "size": 1938
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-green-2/calculator-controls.log",
+      "sha256": "3741377166e51c5abf4c65d38ae09b02492562babba3a0fdf65b6e33104d112a",
+      "size": 2257
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-green-2/mathematical-contract-tests.log",
+      "sha256": "02b629896540e98856e37e00d04296194ccab6bd8ae0fe5025db84a4fc175592",
+      "size": 620
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-green-2/native-tests-repeat-1.log",
+      "sha256": "bbd210c02521f66fe130ca5870650b687041868fd51444e214d02863e8579595",
+      "size": 6871
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-green-2/native-tests-repeat-2.log",
+      "sha256": "61bd57b7a22d04011d71b6eec730a6c361cf2f4521dcda9115592188f8f156c3",
+      "size": 6871
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-green-2/pip-freeze.txt",
+      "sha256": "217fc6d74e3fc77fc486caa77488259504dce769ee5f69661cf8a0c8f6221913",
+      "size": 13029
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-green-2/ruff.log",
+      "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+      "size": 19
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-green-2/runner-diagnostics.txt",
+      "sha256": "aa2ac8d23d656e25aff44ace289edfc440cc125b7a1c9257108028f63e1e45bb",
+      "size": 4002
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-green-2/runner-identity.json",
+      "sha256": "15e8ef7b7467352234bbea3d37610312b9ca81989a7695d028079e58a6e7328c",
+      "size": 1929
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-red/pip-freeze.txt",
+      "sha256": "28d58a77464b90804bffc5677d4481b36a3dae4c960ecccb2f5b94a405fce12e",
+      "size": 13056
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-red/red.log",
+      "sha256": "00a7fd0f810f55ba907eb8ee56ecfeda0508371d9d15e857db070587b8e4d89d",
+      "size": 5140
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-red/runner-diagnostics.txt",
+      "sha256": "00342cfac53b48ceb7950d2cae5e9e4895375f627153994c3a6cee8be5d1fd89",
+      "size": 4002
+    },
+    {
+      "path": "actions/47473520351/raw/oq11-run-47473520351-red/runner-identity.json",
+      "sha256": "06e8301fb42003df34b5d880253d0c1bf3ef6ffcb9b270fa4c64c5af11ece601",
+      "size": 1927
+    },
+    {
+      "path": "actions/47473520351/run.json",
+      "sha256": "9bc5ec122b27349c3f0486c509bf1278bbd9184c34002ed23af8ae9a05896e3c",
+      "size": 265
+    },
+    {
+      "path": "actions/47690117026/artifacts.json",
+      "sha256": "22be3dfad1fb94fd2f31fe3ec5564d88965fc97ef6545d3dd349f99638975a73",
+      "size": 489
+    },
+    {
+      "path": "actions/47690117026/jobs.json",
+      "sha256": "24d8e9905bed63255dc24009cbccd4ce1ffd3cf9807a5f5f8b9b9bb8d4f4f657",
+      "size": 853
+    },
+    {
+      "path": "actions/47690117026/raw/scenario-green/pip-freeze.txt",
+      "sha256": "c6fd46ab01a3620aa0e1a60faf2d2c7494b8a074b778c50a7f13be15b48c3bcc",
+      "size": 12989
+    },
+    {
+      "path": "actions/47690117026/raw/scenario-green/runner-diagnostics.txt",
+      "sha256": "ed786e895ae35cb1fdd397b5e47cb594ec9d3e4564487fcb2f5d7d052ce5ca42",
+      "size": 3915
+    },
+    {
+      "path": "actions/47690117026/raw/scenario-green/runner-identity.json",
+      "sha256": "a7298b1aa80ad02a0ea1bdbc309a7a089f317926ab524b8614895e5a73ef7751",
+      "size": 1868
+    },
+    {
+      "path": "actions/47690117026/raw/scenario-green/scenario.log",
+      "sha256": "381efc2513391ca6df9bcb8c143b7ff93e955ddb7c07b047bf9a482fc4690b9e",
+      "size": 3019
+    },
+    {
+      "path": "actions/47690117026/raw/scenario-green/upstream-test.log",
+      "sha256": "027f3695af041249bd9b7e5b34bdb844b920bb573362edab3e20ce1cc825a95c",
+      "size": 2183
+    },
+    {
+      "path": "actions/47690117026/raw/scenario-red/pip-freeze.txt",
+      "sha256": "4fb0dfd8d54151255668f42aa5dc04c664b07f414de65e2d01700ed830068e67",
+      "size": 12989
+    },
+    {
+      "path": "actions/47690117026/raw/scenario-red/runner-diagnostics.txt",
+      "sha256": "00b5634c02db1b78b0404157f1384260d7205d04e198e47fd82757dfbc376293",
+      "size": 4003
+    },
+    {
+      "path": "actions/47690117026/raw/scenario-red/runner-identity.json",
+      "sha256": "a0bac202778f8953530123a0643d7a5a43938880315a4c6dc8aa3b4591785ddd",
+      "size": 1859
+    },
+    {
+      "path": "actions/47690117026/raw/scenario-red/scenario.log",
+      "sha256": "bc50bfdb0470fe5658ef457f7f3224c2af8da6e9f41e6f1e645fdbdab4c51e6e",
+      "size": 7353
+    },
+    {
+      "path": "actions/47690117026/raw/second-fixture/pip-freeze.txt",
+      "sha256": "b5207d9374c1ee45838d6dbdea99997a0d616f25c168b2d74bd307a85aa6a563",
+      "size": 13015
+    },
+    {
+      "path": "actions/47690117026/raw/second-fixture/runner-diagnostics.txt",
+      "sha256": "63cdff1ce8e66b0a5b31854c429e090dad47974a4b282811fbf21a4eb135c59b",
+      "size": 3765
+    },
+    {
+      "path": "actions/47690117026/raw/second-fixture/runner-identity.json",
+      "sha256": "2d08c4a11667137159a82155ab96fac6322c000b446bff0cb70932ff8ecbb1e7",
+      "size": 1857
+    },
+    {
+      "path": "actions/47690117026/raw/second-fixture/second-fixture.log",
+      "sha256": "ae6bf8c37140f26ab13bb3055b287c07e428fdb877c56e69f9c12dd29f6e65d4",
+      "size": 2283
+    },
+    {
+      "path": "actions/47690117026/run.json",
+      "sha256": "b7c1f7807f140e7aae308a1483f599f043dcbec93ac49acf00e89ede816d6c32",
+      "size": 265
+    },
+    {
+      "path": "code/91ea6e91c7b7f0b423a39d9135d998cc3076436d/.github/workflows/oq11-native-research.yml",
+      "sha256": "fa31534ba066cdadf256c600e7d1dcb3f005e3674f12082e7b7ad781e54853ad",
+      "size": 5201
+    },
+    {
+      "path": "code/91ea6e91c7b7f0b423a39d9135d998cc3076436d/openquake/calculators/post_risk.py",
+      "sha256": "25b376e9107e95f36e4c44783288b35bc7818b9cd6b3ed53a4dac284af819b20",
+      "size": 32388
+    },
+    {
+      "path": "code/91ea6e91c7b7f0b423a39d9135d998cc3076436d/openquake/calculators/tests/oq11_research_test.py",
+      "sha256": "45e1f0ceeef09df78da05e4c5e9c0f87bad22c1bc974f437b4a7fb16187b4d4f",
+      "size": 7793
+    },
+    {
+      "path": "code/91ea6e91c7b7f0b423a39d9135d998cc3076436d/openquake/calculators/tests/test_sparse_realization_research.py",
+      "sha256": "1d9ee0242f6f26dd43c58350b9c426642281dd052ade997fbe47c5ad0ecbb0a7",
+      "size": 1846
+    },
+    {
+      "path": "code/91ea6e91c7b7f0b423a39d9135d998cc3076436d/openquake/hazardlib/stats.py",
+      "sha256": "7b1fdd9efd7c6c3f226c2beb859e7f81f39fdbef279bdeaf25efa01e9a01d6dd",
+      "size": 17025
+    },
+    {
+      "path": "code/91ea6e91c7b7f0b423a39d9135d998cc3076436d/requirements-aelo-py-linux64.txt",
+      "sha256": "c67cf9155bd3666165682c35a5d9b23173147da9baf840214ac4449c8de01b3b",
+      "size": 71
+    },
+    {
+      "path": "code/91ea6e91c7b7f0b423a39d9135d998cc3076436d/requirements-py313-linux64.txt",
+      "sha256": "116c53cf228f45e60483ddd031655dfbe8127f7ceb3d43e719198cdcf22a60cb",
+      "size": 6694
+    },
+    {
+      "path": "code/91ea6e91c7b7f0b423a39d9135d998cc3076436d/research/openquake/experiment-protocol.md",
+      "sha256": "c18f5cb3f5881ed6a11a31837b237f8e851108467dda90385e9223941beafd7c",
+      "size": 5766
+    },
+    {
+      "path": "code/91ea6e91c7b7f0b423a39d9135d998cc3076436d/research/openquake/scripts/capture_runner_identity.py",
+      "sha256": "aaceb7f1b42bf17dd933c1e4ff22e4d52bdfad97b8ae554911245609a4bbda1c",
+      "size": 6318
+    },
+    {
+      "path": "code/91ea6e91c7b7f0b423a39d9135d998cc3076436d/research/openquake/tests/test_probability_mass_contract.py",
+      "sha256": "72cbd0ecc8288284dadaaf46ae09fa3ba737eb70f1ca4f267bb5ade7d49ea348",
+      "size": 4485
+    },
+    {
+      "path": "code/98d7983dcfdc2b1433a429f22777b5287f379944/.github/workflows/oq-paper-expansion.yml",
+      "sha256": "ecee6d4879d24f9e2304c9d3711ffcc32fd54a93d81ee1b3ece85dafc3beff92",
+      "size": 4174
+    },
+    {
+      "path": "code/98d7983dcfdc2b1433a429f22777b5287f379944/.github/workflows/oq11-native-research.yml",
+      "sha256": "ceaebe67e68bf81c1e5ec35f6f34e4e0cad868d061e301fc4e31cd96967993b9",
+      "size": 5268
+    },
+    {
+      "path": "code/98d7983dcfdc2b1433a429f22777b5287f379944/openquake/calculators/post_risk.py",
+      "sha256": "25b376e9107e95f36e4c44783288b35bc7818b9cd6b3ed53a4dac284af819b20",
+      "size": 32388
+    },
+    {
+      "path": "code/98d7983dcfdc2b1433a429f22777b5287f379944/openquake/calculators/tests/oq11_research_test.py",
+      "sha256": "45e1f0ceeef09df78da05e4c5e9c0f87bad22c1bc974f437b4a7fb16187b4d4f",
+      "size": 7793
+    },
+    {
+      "path": "code/98d7983dcfdc2b1433a429f22777b5287f379944/openquake/calculators/tests/oq11_second_fixture_test.py",
+      "sha256": "ad521b5e9ad7e8618fc2c1eb3b3c53bf3e35ba4f9c54701bb31ee514d2ffae90",
+      "size": 2858
+    },
+    {
+      "path": "code/98d7983dcfdc2b1433a429f22777b5287f379944/openquake/calculators/tests/test_sparse_realization_research.py",
+      "sha256": "1d9ee0242f6f26dd43c58350b9c426642281dd052ade997fbe47c5ad0ecbb0a7",
+      "size": 1846
+    },
+    {
+      "path": "code/98d7983dcfdc2b1433a429f22777b5287f379944/openquake/hazardlib/stats.py",
+      "sha256": "7b1fdd9efd7c6c3f226c2beb859e7f81f39fdbef279bdeaf25efa01e9a01d6dd",
+      "size": 17025
+    },
+    {
+      "path": "code/98d7983dcfdc2b1433a429f22777b5287f379944/requirements-aelo-py-linux64.txt",
+      "sha256": "c67cf9155bd3666165682c35a5d9b23173147da9baf840214ac4449c8de01b3b",
+      "size": 71
+    },
+    {
+      "path": "code/98d7983dcfdc2b1433a429f22777b5287f379944/requirements-py313-linux64.txt",
+      "sha256": "116c53cf228f45e60483ddd031655dfbe8127f7ceb3d43e719198cdcf22a60cb",
+      "size": 6694
+    },
+    {
+      "path": "code/98d7983dcfdc2b1433a429f22777b5287f379944/research/openquake/expansion-protocol.md",
+      "sha256": "6f1024a27489695afd3030e39fac8d36dd796b8792b999e496dcdb293fefc0ce",
+      "size": 1448
+    },
+    {
+      "path": "code/98d7983dcfdc2b1433a429f22777b5287f379944/research/openquake/experiment-protocol-run8-frozen.md",
+      "sha256": "c18f5cb3f5881ed6a11a31837b237f8e851108467dda90385e9223941beafd7c",
+      "size": 5766
+    },
+    {
+      "path": "code/98d7983dcfdc2b1433a429f22777b5287f379944/research/openquake/experiment-protocol.md",
+      "sha256": "c1c2359ead632e6529a51ec59c1572bb48863feca81f19f66d1e997602ac6aa3",
+      "size": 7071
+    },
+    {
+      "path": "code/98d7983dcfdc2b1433a429f22777b5287f379944/research/openquake/scripts/capture_runner_identity.py",
+      "sha256": "aaceb7f1b42bf17dd933c1e4ff22e4d52bdfad97b8ae554911245609a4bbda1c",
+      "size": 6318
+    },
+    {
+      "path": "code/98d7983dcfdc2b1433a429f22777b5287f379944/research/openquake/tests/test_probability_mass_contract.py",
+      "sha256": "72cbd0ecc8288284dadaaf46ae09fa3ba737eb70f1ca4f267bb5ade7d49ea348",
+      "size": 4485
+    },
+    {
+      "path": "code/98d7983dcfdc2b1433a429f22777b5287f379944/research/openquake/tests/test_scenario_dense_oracle.py",
+      "sha256": "1eb52f6816a682417dcfb566cd1487399098096b64a9751c5d491db59cfb7911",
+      "size": 1643
+    },
+    {
+      "path": "code/e7e5cfbcec8739661e098e9dbd2bdd49c98bb089/.github/workflows/oq11-native-research.yml",
+      "sha256": "ceaebe67e68bf81c1e5ec35f6f34e4e0cad868d061e301fc4e31cd96967993b9",
+      "size": 5268
+    },
+    {
+      "path": "code/e7e5cfbcec8739661e098e9dbd2bdd49c98bb089/openquake/calculators/post_risk.py",
+      "sha256": "25b376e9107e95f36e4c44783288b35bc7818b9cd6b3ed53a4dac284af819b20",
+      "size": 32388
+    },
+    {
+      "path": "code/e7e5cfbcec8739661e098e9dbd2bdd49c98bb089/openquake/calculators/tests/oq11_research_test.py",
+      "sha256": "45e1f0ceeef09df78da05e4c5e9c0f87bad22c1bc974f437b4a7fb16187b4d4f",
+      "size": 7793
+    },
+    {
+      "path": "code/e7e5cfbcec8739661e098e9dbd2bdd49c98bb089/openquake/calculators/tests/test_sparse_realization_research.py",
+      "sha256": "1d9ee0242f6f26dd43c58350b9c426642281dd052ade997fbe47c5ad0ecbb0a7",
+      "size": 1846
+    },
+    {
+      "path": "code/e7e5cfbcec8739661e098e9dbd2bdd49c98bb089/openquake/hazardlib/stats.py",
+      "sha256": "7b1fdd9efd7c6c3f226c2beb859e7f81f39fdbef279bdeaf25efa01e9a01d6dd",
+      "size": 17025
+    },
+    {
+      "path": "code/e7e5cfbcec8739661e098e9dbd2bdd49c98bb089/requirements-aelo-py-linux64.txt",
+      "sha256": "c67cf9155bd3666165682c35a5d9b23173147da9baf840214ac4449c8de01b3b",
+      "size": 71
+    },
+    {
+      "path": "code/e7e5cfbcec8739661e098e9dbd2bdd49c98bb089/requirements-py313-linux64.txt",
+      "sha256": "116c53cf228f45e60483ddd031655dfbe8127f7ceb3d43e719198cdcf22a60cb",
+      "size": 6694
+    },
+    {
+      "path": "code/e7e5cfbcec8739661e098e9dbd2bdd49c98bb089/research/openquake/experiment-protocol-run8-frozen.md",
+      "sha256": "c18f5cb3f5881ed6a11a31837b237f8e851108467dda90385e9223941beafd7c",
+      "size": 5766
+    },
+    {
+      "path": "code/e7e5cfbcec8739661e098e9dbd2bdd49c98bb089/research/openquake/experiment-protocol.md",
+      "sha256": "327431d00b294fb55d59fddb50a802efca300df5a42d2f0f81323001cf9afc43",
+      "size": 6913
+    },
+    {
+      "path": "code/e7e5cfbcec8739661e098e9dbd2bdd49c98bb089/research/openquake/scripts/capture_runner_identity.py",
+      "sha256": "aaceb7f1b42bf17dd933c1e4ff22e4d52bdfad97b8ae554911245609a4bbda1c",
+      "size": 6318
+    },
+    {
+      "path": "code/e7e5cfbcec8739661e098e9dbd2bdd49c98bb089/research/openquake/tests/test_probability_mass_contract.py",
+      "sha256": "72cbd0ecc8288284dadaaf46ae09fa3ba737eb70f1ca4f267bb5ade7d49ea348",
+      "size": 4485
+    },
+    {
+      "path": "upstream/issue-12198-comments.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0
+    },
+    {
+      "path": "upstream/issue-12198.json",
+      "sha256": "3a5f64543af6e564eec4e829d90829f4671acb900eef194a2052f59e571653d0",
+      "size": 1711
+    },
+    {
+      "path": "upstream/pr-12017-comments.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0
+    },
+    {
+      "path": "upstream/pr-12017-relevant-patches.jsonl",
+      "sha256": "fe5af86624b789fc213a2281cf439a9591c3447c4b2742828311cb3d0dfa7877",
+      "size": 4732
+    },
+    {
+      "path": "upstream/pr-12017.json",
+      "sha256": "c2c50b675695cc9fa2f6645c797f00c97d1ac91898859e4aae17cf4e265c164c",
+      "size": 423
+    },
+    {
+      "path": "upstream/pr-12195-comments.jsonl",
+      "sha256": "c9d7cc2d2f3444b956a5d8c86612ecf745a3089d1861abce2ceaea3a53a89412",
+      "size": 518
+    },
+    {
+      "path": "upstream/pr-12195-relevant-patches.jsonl",
+      "sha256": "08719f63fa9bc45ae383b1a727c302538b7db02c45d7557b3f2c913bc5370664",
+      "size": 5531
+    },
+    {
+      "path": "upstream/pr-12195.json",
+      "sha256": "12501915d0e95a5f744ca64999477e05456f4996f4d13c3c2c5f0087e1b1898e",
+      "size": 2175
+    },
+    {
+      "path": "upstream/pr-12200-comments.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0
+    },
+    {
+      "path": "upstream/pr-12200-relevant-patches.jsonl",
+      "sha256": "a21db8bdf1e6153e256c7e4d0748221a6def60d20e7fb5c4633cf794078c30a1",
+      "size": 3296
+    },
+    {
+      "path": "upstream/pr-12200.json",
+      "sha256": "9391b51117ee5f629de7aae9b790a593780724eaee06cc7cea310e23a7e583ae",
+      "size": 596
+    },
+    {
+      "path": "upstream/pr-7584-comments.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0
+    },
+    {
+      "path": "upstream/pr-7584-relevant-patches.jsonl",
+      "sha256": "40549c27434415a8090b0c952d4edb3eb6850782a681d26be52f3cedec696770",
+      "size": 1887
+    },
+    {
+      "path": "upstream/pr-7584.json",
+      "sha256": "3de93b7c9d7954af68172d7527cfb67b22c3b05e96751c8530ee6fd334df3662",
+      "size": 591
+    }
+  ]
+}

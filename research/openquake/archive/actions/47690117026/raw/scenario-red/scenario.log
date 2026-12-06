@@ -1,0 +1,126 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.0.3, pluggy-1.6.0 -- /opt/hostedtoolcache/Python/3.13.18/x64/bin/python
+cachedir: .pytest_cache
+rootdir: /home/runner/work/openquake-invariant-research/openquake-invariant-research/upstream
+configfile: pytest.ini
+collecting ... [0;93m2026-12-06 19:15:44.071726417 [W:onnxruntime:Default, device_discovery.cc:164 DiscoverDevicesForPlatform] GPU device discovery failed: device_discovery.cc:89 ReadFileContents Failed to open file: "/sys/class/drm/card0/device/vendor"[m
+collected 3 items
+
+openquake/calculators/tests/test_scenario_dense_oracle.py::test_scenario_dense_oracle[0] SCENARIO missing=0 tag=0 actual=[28.0, 35.0, 49.0, 63.0, 70.0, 77.0, 84.0, 84.0] expected=[0.0, 0.0, 28.0, 49.0, 63.0, 70.0, 84.0, 84.0]
+FAILED
+openquake/calculators/tests/test_scenario_dense_oracle.py::test_scenario_dense_oracle[1] SCENARIO missing=1 tag=0 actual=[7.0, 14.0, 21.0, 63.0, 70.0, 77.0, 84.0, 84.0] expected=[0.0, 0.0, 0.0, 14.0, 63.0, 70.0, 84.0, 84.0]
+FAILED
+openquake/calculators/tests/test_scenario_dense_oracle.py::test_scenario_dense_oracle[2] SCENARIO missing=2 tag=0 actual=[7.0, 14.0, 14.0, 21.0, 35.0, 42.0, 56.0, 56.0] expected=[0.0, 0.0, 0.0, 0.0, 7.0, 28.0, 56.0, 56.0]
+FAILED
+
+=================================== FAILURES ===================================
+________________________ test_scenario_dense_oracle[0] _________________________
+openquake/calculators/tests/test_scenario_dense_oracle.py:38: in test_scenario_dense_oracle
+    numpy.testing.assert_allclose(
+E   AssertionError: 
+E   Not equal to tolerance rtol=1e-07, atol=0
+E   SCENARIO_DENSE_ORACLE_MISMATCH
+E   Mismatched elements: 6 / 8 (75%)
+E   First 5 mismatches are at indices:
+E    [0]: 28.0 (ACTUAL), 0.0 (DESIRED)
+E    [1]: 35.0 (ACTUAL), 0.0 (DESIRED)
+E    [2]: 49.0 (ACTUAL), 28.0 (DESIRED)
+E    [3]: 63.0 (ACTUAL), 49.0 (DESIRED)
+E    [4]: 70.0 (ACTUAL), 63.0 (DESIRED)
+E   Max absolute difference among violations: 35.
+E   Max relative difference among violations: 0.75
+E    ACTUAL: array([28., 35., 49., 63., 70., 77., 84., 84.])
+E    DESIRED: array([ 0.,  0., 28., 49., 63., 70., 84., 84.])
+________________________ test_scenario_dense_oracle[1] _________________________
+openquake/calculators/tests/test_scenario_dense_oracle.py:38: in test_scenario_dense_oracle
+    numpy.testing.assert_allclose(
+E   AssertionError: 
+E   Not equal to tolerance rtol=1e-07, atol=0
+E   SCENARIO_DENSE_ORACLE_MISMATCH
+E   Mismatched elements: 6 / 8 (75%)
+E   First 5 mismatches are at indices:
+E    [0]: 7.0 (ACTUAL), 0.0 (DESIRED)
+E    [1]: 14.0 (ACTUAL), 0.0 (DESIRED)
+E    [2]: 21.0 (ACTUAL), 0.0 (DESIRED)
+E    [3]: 63.0 (ACTUAL), 14.0 (DESIRED)
+E    [4]: 70.0 (ACTUAL), 63.0 (DESIRED)
+E   Max absolute difference among violations: 49.
+E   Max relative difference among violations: 3.5
+E    ACTUAL: array([ 7., 14., 21., 63., 70., 77., 84., 84.])
+E    DESIRED: array([ 0.,  0.,  0., 14., 63., 70., 84., 84.])
+________________________ test_scenario_dense_oracle[2] _________________________
+openquake/calculators/tests/test_scenario_dense_oracle.py:38: in test_scenario_dense_oracle
+    numpy.testing.assert_allclose(
+E   AssertionError: 
+E   Not equal to tolerance rtol=1e-07, atol=0
+E   SCENARIO_DENSE_ORACLE_MISMATCH
+E   Mismatched elements: 6 / 8 (75%)
+E   First 5 mismatches are at indices:
+E    [0]: 7.0 (ACTUAL), 0.0 (DESIRED)
+E    [1]: 14.0 (ACTUAL), 0.0 (DESIRED)
+E    [2]: 14.0 (ACTUAL), 0.0 (DESIRED)
+E    [3]: 21.0 (ACTUAL), 0.0 (DESIRED)
+E    [4]: 35.0 (ACTUAL), 7.0 (DESIRED)
+E   Max absolute difference among violations: 28.
+E   Max relative difference among violations: 4.
+E    ACTUAL: array([ 7., 14., 14., 21., 35., 42., 56., 56.])
+E    DESIRED: array([ 0.,  0.,  0.,  0.,  7., 28., 56., 56.])
+=============================== warnings summary ===============================
+../../../../../../opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/_pytest/config/__init__.py:1434
+  /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/_pytest/config/__init__.py:1434: PytestConfigWarning: Unknown config option: DJANGO_SETTINGS_MODULE
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../../../../../opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/pytz/tzinfo.py:27
+  /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/pytz/tzinfo.py:27: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    _epoch = datetime.utcfromtimestamp(0)
+
+../../../../../../opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/dateutil/tz/tz.py:37
+  /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/dateutil/tz/tz.py:37: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    EPOCH = datetime.datetime.utcfromtimestamp(0)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED openquake/calculators/tests/test_scenario_dense_oracle.py::test_scenario_dense_oracle[0] - AssertionError: 
+Not equal to tolerance rtol=1e-07, atol=0
+SCENARIO_DENSE_ORACLE_MISMATCH
+Mismatched elements: 6 / 8 (75%)
+First 5 mismatches are at indices:
+ [0]: 28.0 (ACTUAL), 0.0 (DESIRED)
+ [1]: 35.0 (ACTUAL), 0.0 (DESIRED)
+ [2]: 49.0 (ACTUAL), 28.0 (DESIRED)
+ [3]: 63.0 (ACTUAL), 49.0 (DESIRED)
+ [4]: 70.0 (ACTUAL), 63.0 (DESIRED)
+Max absolute difference among violations: 35.
+Max relative difference among violations: 0.75
+ ACTUAL: array([28., 35., 49., 63., 70., 77., 84., 84.])
+ DESIRED: array([ 0.,  0., 28., 49., 63., 70., 84., 84.])
+FAILED openquake/calculators/tests/test_scenario_dense_oracle.py::test_scenario_dense_oracle[1] - AssertionError: 
+Not equal to tolerance rtol=1e-07, atol=0
+SCENARIO_DENSE_ORACLE_MISMATCH
+Mismatched elements: 6 / 8 (75%)
+First 5 mismatches are at indices:
+ [0]: 7.0 (ACTUAL), 0.0 (DESIRED)
+ [1]: 14.0 (ACTUAL), 0.0 (DESIRED)
+ [2]: 21.0 (ACTUAL), 0.0 (DESIRED)
+ [3]: 63.0 (ACTUAL), 14.0 (DESIRED)
+ [4]: 70.0 (ACTUAL), 63.0 (DESIRED)
+Max absolute difference among violations: 49.
+Max relative difference among violations: 3.5
+ ACTUAL: array([ 7., 14., 21., 63., 70., 77., 84., 84.])
+ DESIRED: array([ 0.,  0.,  0., 14., 63., 70., 84., 84.])
+FAILED openquake/calculators/tests/test_scenario_dense_oracle.py::test_scenario_dense_oracle[2] - AssertionError: 
+Not equal to tolerance rtol=1e-07, atol=0
+SCENARIO_DENSE_ORACLE_MISMATCH
+Mismatched elements: 6 / 8 (75%)
+First 5 mismatches are at indices:
+ [0]: 7.0 (ACTUAL), 0.0 (DESIRED)
+ [1]: 14.0 (ACTUAL), 0.0 (DESIRED)
+ [2]: 14.0 (ACTUAL), 0.0 (DESIRED)
+ [3]: 21.0 (ACTUAL), 0.0 (DESIRED)
+ [4]: 35.0 (ACTUAL), 7.0 (DESIRED)
+Max absolute difference among violations: 28.
+Max relative difference among violations: 4.
+ ACTUAL: array([ 7., 14., 14., 21., 35., 42., 56., 56.])
+ DESIRED: array([ 0.,  0.,  0.,  0.,  7., 28., 56., 56.])
+======================== 3 failed, 3 warnings in 42.11s ========================

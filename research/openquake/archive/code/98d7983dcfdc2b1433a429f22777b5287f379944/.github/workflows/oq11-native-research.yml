@@ -1,0 +1,131 @@
+name: OQ-11 native research
+
+on:
+  push:
+    branches:
+      - research/oq11-paper-validation
+    paths-ignore:
+      - 'research/openquake/**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  OQ11_PROTOCOL_FILE: research/openquake/experiment-protocol-run8-frozen.md
+  OQ11_PROTOCOL_VERSION: "2.0"
+  OQ11_BASELINE_SHA: b93308b76a5e8ef207953d34a4b55659ecba6c77
+  OQ11_FIXED_SHA: 33152a45782554e625226fa578c5baaa133cb31f
+  OQ11_QA_CASE: openquake/qa_tests_data/event_based_risk/case_01/job_ins.ini
+
+jobs:
+  native-red:
+    name: Reproduce failure before the fix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      OQ_DISTRIBUTE: "no"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Prepare the exact pre-fix worktree
+        run: |
+          git fetch --no-tags --depth=1 origin b93308b76a5e8ef207953d34a4b55659ecba6c77
+          git worktree add pre-fix b93308b76a5e8ef207953d34a4b55659ecba6c77
+      - name: Install pre-fix engine dependencies
+        working-directory: pre-fix
+        run: |
+          python -m pip install --upgrade pip wheel
+          python -m pip install -r requirements-py313-linux64.txt
+          python -m pip install -e .
+          python -m pip install -r requirements-aelo-py-linux64.txt
+          oq engine --upgrade-db
+      - name: Capture RED runner identity
+        run: python research/openquake/scripts/capture_runner_identity.py --source-dir pre-fix
+      - name: Confirm sparse-realization regression fails before the fix
+        working-directory: pre-fix
+        shell: bash
+        run: |
+          set +e
+          python -m pytest -s -v openquake/calculators/tests/test_sparse_realization_research.py > ../red.log 2>&1
+          status=$?
+          set -e
+          cat ../red.log
+          if [ "$status" -eq 0 ]; then
+            echo "Expected the pre-fix regression to fail, but it passed."
+            exit 1
+          fi
+          grep -F "test_sparse_curve_mean" ../red.log
+          grep -F "Not equal to tolerance" ../red.log
+          echo "Expected RED reproduced against pre-fix commit b93308b."
+      - name: Upload RED identity and raw log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oq11-run-${{ github.run_id }}-red
+          path: |
+            runner-identity.json
+            runner-diagnostics.txt
+            pip-freeze.txt
+            red.log
+          if-no-files-found: warn
+          retention-days: 90
+
+  native-green:
+    name: Verify fixed implementation (replica ${{ matrix.replica }})
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [1, 2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      OQ_DISTRIBUTE: "no"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install corrected engine dependencies
+        run: |
+          python -m pip install --upgrade pip wheel
+          python -m pip install -r requirements-py313-linux64.txt
+          python -m pip install -e .
+          python -m pip install -r requirements-aelo-py-linux64.txt
+          oq engine --upgrade-db
+      - name: Capture GREEN runner identity
+        run: python research/openquake/scripts/capture_runner_identity.py
+      - name: Run native invariants and datastore/CSV comparison twice
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m pytest -s -v openquake/calculators/tests/test_sparse_realization_research.py openquake/calculators/tests/oq11_research_test.py 2>&1 | tee native-tests-repeat-1.log
+          python -m pytest -s -v openquake/calculators/tests/test_sparse_realization_research.py openquake/calculators/tests/oq11_research_test.py 2>&1 | tee native-tests-repeat-2.log
+      - name: Verify general probability-mass contract
+        run: |
+          python -m pytest -q research/openquake/tests/test_probability_mass_contract.py 2>&1 | tee mathematical-contract-tests.log
+      - name: Existing calculator regression controls
+        run: |
+          python -m pytest -v openquake/calculators/tests/event_based_risk_test.py -k 'test_case_1_ins or test_case_05 or test_case_master' 2>&1 | tee calculator-controls.log
+      - name: Lint research and changed Python files
+        run: |
+          python -m pip install ruff
+          ruff check openquake/calculators/post_risk.py openquake/calculators/tests/oq11_research_test.py openquake/calculators/tests/test_sparse_realization_research.py research/openquake/tests/test_probability_mass_contract.py research/openquake/scripts/capture_runner_identity.py 2>&1 | tee ruff.log
+      - name: Upload GREEN identity and raw logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oq11-run-${{ github.run_id }}-green-${{ matrix.replica }}
+          path: |
+            runner-identity.json
+            runner-diagnostics.txt
+            pip-freeze.txt
+            native-tests-repeat-1.log
+            native-tests-repeat-2.log
+            mathematical-contract-tests.log
+            calculator-controls.log
+            ruff.log
+          if-no-files-found: warn
+          retention-days: 90

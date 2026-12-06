@@ -1,0 +1,7 @@
+# Expansion protocol v3.0
+
+Frozen before execution. Functional verification, no performance claims.
+
+1. Run the existing case_05 multi-taxonomy native event-based fixture without changing its threshold semantics. Require multiple weights, nonempty extracted rows, independent weighted mean agreement and agreement of every extracted statistic with stored arrays. Record counts of sparse and positive sparse groups; if none, classify as a dense/control fixture, not independent sparse-defect reproduction. Generate CSVs and execute the existing golden-file regression. The original case_01 remains the direct sparse-defect demonstration.
+2. Check out the exact upstream merge of PR #12200 and its first parent in independent runners. Apply the same research-only test file to both, without changing upstream production code. Use three unequal realization weights and unequal event counts, omit each realization in turn, and compare against the dense event vector using NumPy inverted-CDF quantiles. Require three named numerical failures on RED, three passes on GREEN, and the two original upstream regression parameters on GREEN. These are controlled synthetic inputs to the actual native function, not a reproduction of the 600-event issue example.
+3. Preserve runner identities, dependency freezes, raw logs and artifacts. Compare only functional outcomes; separate hardware cohorts if different. No production portfolio or cross-platform claim.

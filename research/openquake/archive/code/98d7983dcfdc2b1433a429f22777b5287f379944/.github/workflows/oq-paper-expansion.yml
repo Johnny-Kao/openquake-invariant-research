@@ -1,0 +1,120 @@
+name: OQ paper expansion
+
+on:
+  push:
+    branches:
+      - research/oq11-paper-validation
+    paths:
+      - 'research/openquake/tests/test_scenario_dense_oracle.py'
+      - 'openquake/calculators/tests/oq11_second_fixture_test.py'
+      - '.github/workflows/oq-paper-expansion.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  second-fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      OQ_DISTRIBUTE: "no"
+      OQ11_PROTOCOL_FILE: research/openquake/expansion-protocol.md
+      OQ11_PROTOCOL_VERSION: "3.0"
+      OQ11_QA_CASE: openquake/qa_tests_data/event_based_risk/case_05/job.ini
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13.18"
+      - name: Install
+        run: |
+          python -m pip install -r requirements-py313-linux64.txt
+          python -m pip install -e .
+          python -m pip install -r requirements-aelo-py-linux64.txt
+          oq engine --upgrade-db
+      - name: Identity
+        run: python research/openquake/scripts/capture_runner_identity.py
+      - name: Second fixture and existing CSV oracle
+        shell: bash
+        run: |
+          python -m pytest -s -v openquake/calculators/tests/oq11_second_fixture_test.py openquake/calculators/tests/event_based_risk_test.py -k 'test_case05_output_contract or test_case_05' 2>&1 | tee second-fixture.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: second-fixture
+          path: |
+            second-fixture.log
+            runner-identity.json
+            runner-diagnostics.txt
+            pip-freeze.txt
+          retention-days: 90
+
+  scenario:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: red
+            sha: dd53467e8ae516c2e801c6fcafb49745a02e622e
+          - role: green
+            sha: e6ca9bbf20b62caff36c33f9fc651c07548187ff
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      OQ_DISTRIBUTE: "no"
+      OQ11_PROTOCOL_FILE: research/openquake/expansion-protocol.md
+      OQ11_PROTOCOL_VERSION: "3.0"
+      OQ11_BASELINE_SHA: dd53467e8ae516c2e801c6fcafb49745a02e622e
+      OQ11_FIXED_SHA: e6ca9bbf20b62caff36c33f9fc651c07548187ff
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: gem/oq-engine
+          ref: ${{ matrix.sha }}
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13.18"
+      - name: Install exact upstream snapshot
+        working-directory: upstream
+        run: |
+          python -m pip install -r requirements-py313-linux64.txt
+          python -m pip install -e .
+          python -m pip install -r requirements-aelo-py-linux64.txt
+      - name: Identity
+        run: python research/openquake/scripts/capture_runner_identity.py --source-dir upstream
+      - name: Independent dense oracle
+        working-directory: upstream
+        shell: bash
+        env:
+          ROLE: ${{ matrix.role }}
+        run: |
+          cp ../research/openquake/tests/test_scenario_dense_oracle.py openquake/calculators/tests/
+          set +e
+          python -m pytest -s -v openquake/calculators/tests/test_scenario_dense_oracle.py > ../scenario.log 2>&1
+          status=$?
+          set -e
+          cat ../scenario.log
+          if [ "$ROLE" = red ]; then
+            test "$status" -eq 1
+            grep -F 'SCENARIO_DENSE_ORACLE_MISMATCH' ../scenario.log
+            grep -E '3 failed' ../scenario.log
+          else
+            test "$status" -eq 0
+            grep -E '3 passed' ../scenario.log
+            python -m pytest -v openquake/calculators/tests/risk_aggregation_test.py -k test_scenario_quantiles_missing_realization 2>&1 | tee ../upstream-test.log
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scenario-${{ matrix.role }}
+          path: |
+            scenario.log
+            upstream-test.log
+            runner-identity.json
+            runner-diagnostics.txt
+            pip-freeze.txt
+          retention-days: 90

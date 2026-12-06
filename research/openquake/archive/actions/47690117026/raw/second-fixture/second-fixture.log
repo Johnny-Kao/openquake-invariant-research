@@ -1,0 +1,27 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.0.3, pluggy-1.6.0 -- /opt/hostedtoolcache/Python/3.13.18/x64/bin/python
+cachedir: .pytest_cache
+rootdir: /home/runner/work/openquake-invariant-research/openquake-invariant-research
+configfile: pytest.ini
+collecting ... collected 40 items / 38 deselected / 2 selected
+
+openquake/calculators/tests/oq11_second_fixture_test.py::SecondFixtureTest::test_case05_output_contract CASE05 weights=[0.8999999761581421, 0.10000000149011612] mean_groups=110 sparse_groups=40 positive_sparse=6 extracted_rows=330 csv_files=4
+PASSED
+openquake/calculators/tests/event_based_risk_test.py::EventBasedRiskTestCase::test_case_05 PASSED
+
+=============================== warnings summary ===============================
+../../../../../opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/_pytest/config/__init__.py:1434
+  /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/_pytest/config/__init__.py:1434: PytestConfigWarning: Unknown config option: DJANGO_SETTINGS_MODULE
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../../../../opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/pytz/tzinfo.py:27
+  /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/pytz/tzinfo.py:27: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    _epoch = datetime.utcfromtimestamp(0)
+
+../../../../../opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/dateutil/tz/tz.py:37
+  /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/dateutil/tz/tz.py:37: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    EPOCH = datetime.datetime.utcfromtimestamp(0)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================ 2 passed, 38 deselected, 3 warnings in 14.87s =================

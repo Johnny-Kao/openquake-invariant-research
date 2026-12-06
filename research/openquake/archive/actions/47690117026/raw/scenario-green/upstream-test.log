@@ -1,0 +1,26 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.0.3, pluggy-1.6.0 -- /opt/hostedtoolcache/Python/3.13.18/x64/bin/python
+cachedir: .pytest_cache
+rootdir: /home/runner/work/openquake-invariant-research/openquake-invariant-research/upstream
+configfile: pytest.ini
+collecting ... collected 13 items / 11 deselected / 2 selected
+
+openquake/calculators/tests/risk_aggregation_test.py::test_scenario_quantiles_missing_realization[0] PASSED [ 50%]
+openquake/calculators/tests/risk_aggregation_test.py::test_scenario_quantiles_missing_realization[1] PASSED [100%]
+
+=============================== warnings summary ===============================
+../../../../../../opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/_pytest/config/__init__.py:1434
+  /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/_pytest/config/__init__.py:1434: PytestConfigWarning: Unknown config option: DJANGO_SETTINGS_MODULE
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../../../../../opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/pytz/tzinfo.py:27
+  /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/pytz/tzinfo.py:27: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    _epoch = datetime.utcfromtimestamp(0)
+
+../../../../../../opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/dateutil/tz/tz.py:37
+  /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/dateutil/tz/tz.py:37: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    EPOCH = datetime.datetime.utcfromtimestamp(0)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================= 2 passed, 11 deselected, 3 warnings in 2.47s =================

@@ -1,0 +1,80 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.0.3, pluggy-1.6.0 -- /opt/hostedtoolcache/Python/3.13.18/x64/bin/python
+cachedir: .pytest_cache
+rootdir: /home/runner/work/openquake-invariant-research/openquake-invariant-research/pre-fix
+configfile: pytest.ini
+collecting ... [0;93m2026-12-05 03:31:37.170843216 [W:onnxruntime:Default, device_discovery.cc:164 DiscoverDevicesForPlatform] GPU device discovery failed: device_discovery.cc:89 ReadFileContents Failed to open file: "/sys/class/drm/card0/device/vendor"[m
+collected 1 item
+
+openquake/calculators/tests/test_sparse_realization_research.py::SparseRealizationTest::test_sparse_curve_mean OQ11 events per realization: [24 17]
+OQ11 native sparse curve rows:
+  agg_id  rlz_id  loss_id  return_period       loss
+      1       0        2             30   0.000000
+      1       0        2             60   0.000000
+      1       0        2            120   0.000000
+      1       0        2            240   0.000000
+      1       0        2            480 207.801575
+      1       0        2            960 462.342102
+OQ11 individual: [[  0.           0.           0.           0.         207.80157471
+  462.34210205]
+ [  0.           0.           0.           0.           0.
+    0.        ]]
+OQ11 stored: [  0.           0.           0.           0.         207.80157471
+ 462.34210205]
+OQ11 independent weighted mean: [  0.           0.           0.           0.         103.90078735
+ 231.17105103]
+FAILED
+
+=================================== FAILURES ===================================
+_________________ SparseRealizationTest.test_sparse_curve_mean _________________
+openquake/calculators/tests/test_sparse_realization_research.py:39: in test_sparse_curve_mean
+    numpy.testing.assert_allclose(mean, expected, rtol=1e-6)
+E   AssertionError: 
+E   Not equal to tolerance rtol=1e-06, atol=0
+E   
+E   Mismatched elements: 2 / 6 (33.3%)
+E   Mismatch at indices:
+E    [4]: 207.80157470703125 (ACTUAL), 103.90078735351562 (DESIRED)
+E    [5]: 462.34210205078125 (ACTUAL), 231.17105102539062 (DESIRED)
+E   Max absolute difference among violations: 231.17105103
+E   Max relative difference among violations: 1.
+E    ACTUAL: array([  0.      ,   0.      ,   0.      ,   0.      , 207.801575,
+E          462.342102])
+E    DESIRED: array([  0.      ,   0.      ,   0.      ,   0.      , 103.900787,
+E          231.171051])
+------------------------------ Captured log call -------------------------------
+WARNING  root:parallel.py:1154 Sent 1 read_source_model tasks, 0 B
+WARNING  root:parallel.py:1154 Sent 1 sample_ruptures tasks, 0 B
+WARNING  root:parallel.py:1154 Sent 1 event_based tasks, 0 B
+WARNING  root:parallel.py:1154 Sent 1 event_based_risk tasks, 0 B
+WARNING  root:parallel.py:1154 Sent 1 build_aggcurves tasks, 0 B
+=============================== warnings summary ===============================
+../../../../../../opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/_pytest/config/__init__.py:1434
+  /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/_pytest/config/__init__.py:1434: PytestConfigWarning: Unknown config option: DJANGO_SETTINGS_MODULE
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+../../../../../../opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/pytz/tzinfo.py:27
+  /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/pytz/tzinfo.py:27: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    _epoch = datetime.utcfromtimestamp(0)
+
+../../../../../../opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/dateutil/tz/tz.py:37
+  /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/dateutil/tz/tz.py:37: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+    EPOCH = datetime.datetime.utcfromtimestamp(0)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED openquake/calculators/tests/test_sparse_realization_research.py::SparseRealizationTest::test_sparse_curve_mean - AssertionError: 
+Not equal to tolerance rtol=1e-06, atol=0
+
+Mismatched elements: 2 / 6 (33.3%)
+Mismatch at indices:
+ [4]: 207.80157470703125 (ACTUAL), 103.90078735351562 (DESIRED)
+ [5]: 462.34210205078125 (ACTUAL), 231.17105102539062 (DESIRED)
+Max absolute difference among violations: 231.17105103
+Max relative difference among violations: 1.
+ ACTUAL: array([  0.      ,   0.      ,   0.      ,   0.      , 207.801575,
+       462.342102])
+ DESIRED: array([  0.      ,   0.      ,   0.      ,   0.      , 103.900787,
+       231.171051])
+======================== 1 failed, 3 warnings in 2.73s =========================
