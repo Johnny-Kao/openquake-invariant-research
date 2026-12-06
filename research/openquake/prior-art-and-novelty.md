@@ -48,7 +48,7 @@ PR #12017 addressed the construction of portfolio quantiles from total losses pe
 - The OpenQuake engine and its risk/hazard architecture are described in Pagani et al. (2014), DOI 10.1785/0220130087.
 - Rubin (1976), DOI 10.1093/biomet/63.3.581, provides the classical missing-data inference framework. It is a boundary reference: an absent row with guaranteed zero semantics is not an unknown observation subject to a missing-at-random assumption.
 - Hyndman and Fan (1996), DOI 10.1080/00031305.1996.10473566, document the variation in sample-quantile definitions across statistical packages. This supports the need to state the quantile definition used by each engine path.
-- Metamorphic testing for scientific software is discussed in Lin, Simon and Niu (2018), DOI 10.1109/MCSE.2018.2880577.
+- Metamorphic testing for scientific software is discussed in Lin et al. (2020), DOI 10.1109/MCSE.2018.2880577.
 
 ### Important semantic distinction
 

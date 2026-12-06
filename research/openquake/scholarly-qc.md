@@ -1,7 +1,7 @@
 # Scholarly QC — OpenQuake Working Paper
 
-**Review version:** 0.3  
-**Review date:** 5 December 2026  
+**Review version:** 0.4  
+**Review date:** 7 December 2026  
 **Status:** Conditional pass for continued drafting; not Content Lock.
 
 ## 1. Research question and contribution
@@ -23,7 +23,7 @@
 - [x] OpenQuake architecture covered by Pagani et al. (2014).
 - [x] Missing-data inference distinguished using Rubin (1976).
 - [x] Quantile-definition differences covered by Hyndman & Fan (1996).
-- [x] Scientific-software metamorphic testing covered by Lin et al. (2018).
+- [x] Scientific-software metamorphic testing covered by Lin et al. (2020).
 - [x] Direct software prior art checked against PR #7584, #12195 and #12200.
 - [ ] Full systematic database search (e.g. Scopus/Web of Science) not performed.
 
@@ -55,7 +55,7 @@ Run #9 is excluded: the runner-identity capture script was missing from the docu
 - [x] The q95 comparison from Issue #12198 is attributed to the issue author and is not described as independently reproduced.
 - [x] DOI references were checked against publisher/index records.
 - [x] The OpenQuake documentation's zero, NaN and minimum_asset_loss semantics are not conflated.
-- [x] Full text reviewed for Gerstenberger et al. (2020), Danciu et al. (2024), Markušić et al. (2026), Hyndman & Fan (1996) and Lin et al. (2018).
+- [x] Full text reviewed for Gerstenberger et al. (2020), Danciu et al. (2024), Markušić et al. (2026), Hyndman & Fan (1996) and Lin et al. (2020).
 - [x] Restricted-access sources (Scherbaum & Kuehn 2011, Musson 2012, Pagani et al. 2014) and Rubin (1976) are used only for abstract-/metadata-supported background claims; no inaccessible detailed findings are asserted.
 
 ## 5. Warnings and limitations
@@ -78,3 +78,7 @@ Run #9 is excluded: the runner-identity capture script was missing from the docu
 6. Obtain user review and approval before Content Lock.
 
 No PDF, SSRN package or publication metadata has been finalized.
+
+## 7. Expansion in progress
+
+The case_05 output-contract test and an independent three-parameter scenario-risk dense oracle have been committed. Their GitHub Actions run is [47690117026](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47690117026). Results are not claimed before raw-log review. See reference-audit.md for the bibliographic and claim-boundary audit. Restricted full-text access and the absence of a systematic database search remain explicit limitations.

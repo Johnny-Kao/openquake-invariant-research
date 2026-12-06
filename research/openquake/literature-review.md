@@ -92,7 +92,7 @@ This paper compares different sample-quantile definitions used by statistical pa
 
 ## 5. Scientific-software verification
 
-### Lin, Simon and Niu (2018)
+### Lin et al. (2020)
 
 **“Exploratory Metamorphic Testing for Scientific Software.”** *Computing in Science & Engineering*, 22(2), 78–87. DOI: https://doi.org/10.1109/MCSE.2018.2880577
 
@@ -139,6 +139,6 @@ The paper should:
 | Pagani et al. (2014) | Publisher abstract/metadata and accessible secondary full-text record | OpenQuake system background only |
 | Rubin (1976) | Bibliographic metadata and abstract-level context | Boundary reference distinguishing unknown missing data from known implicit zero |
 | Hyndman & Fan (1996) | Full PDF reviewed; later author-noted corrections checked | General quantile-definition differences only |
-| Lin et al. (2018) | Full PMC author manuscript reviewed | Metamorphic testing and relation-based scientific software verification |
+| Lin et al. (2020) | Full PMC author manuscript reviewed | Metamorphic testing and relation-based scientific software verification |
 
 The accessible full texts support the claims assigned to them. For restricted sources, the manuscript deliberately limits statements to what the abstract and bibliographic record support.

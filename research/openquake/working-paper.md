@@ -3,7 +3,7 @@
 ## Probability-Measure Preservation Across OpenQuake Risk Aggregation Paths
 
 **Working Paper — research draft**  
-**Version:** 0.3, 5 December 2026  
+**Version:** 0.4, 7 December 2026  
 **Status:** Phase 2 draft; empirical validation in progress
 
 ## Abstract
@@ -20,7 +20,7 @@ The contribution is not a new estimator or a new theory of zero-inflated data. I
 
 ## 1. Introduction
 
-Probabilistic seismic risk calculations propagate uncertainty through sets of model realizations. In logic-tree formulations, branch weights carry a probabilistic interpretation; they are not merely normalization factors. Scherbaum and Kuehn argue that summing branch weights to one is not sufficient unless the probability framework is also specified [1]. Musson discusses the interpretation of a branch weight as the probability that its model is the best among those considered [2]. Broader reviews of probabilistic seismic hazard analysis describe how epistemic uncertainty and model alternatives enter national and regional hazard models [3]. Recent ESHM20 synthesis and a 2026 Croatia hazard-model application illustrate contemporary OpenQuake use with logic trees and weighted realizations [4,5]. The ESHM20 study reports 10,000 end-branch samples and publishes weighted mean and quantile summaries; it also explains that earlier computational constraints led to collapsed logic-tree calculations and a narrower uncertainty range [4]. This is not the zero-row defect studied here, but it illustrates why preserving the ensemble structure is part of the scientific result. The Croatia study explicitly identifies its source model, rather than the OpenQuake workflow, as its primary scientific contribution [5]. These studies provide context, not direct prior art on the cross-path zero-loss output defect examined here.
+Probabilistic seismic risk calculations propagate uncertainty through sets of model realizations. In logic-tree formulations, branch weights carry a probabilistic interpretation; they are not merely normalization factors. Scherbaum and Kuehn argue that summing branch weights to one is not sufficient unless the probability framework is also specified [1]. Musson discusses the interpretation of a branch weight as the probability that its model is the best among those considered [2]. Broader reviews of probabilistic seismic hazard analysis describe how epistemic uncertainty and model alternatives enter national and regional hazard models [3]. Recent ESHM20 synthesis and a 2026 Croatia hazard-model application illustrate contemporary OpenQuake use with logic trees and weighted realizations [4,5]. The ESHM20 study reports 10,000 end-branch samples and publishes weighted mean and quantile summaries; it also explains that earlier computational constraints led to collapsed logic-tree calculations and a narrower uncertainty range [4]. This is not the zero-row defect studied here, but it illustrates why preserving the ensemble structure is part of the scientific result. The Croatia study explicitly identifies its source model, rather than the OpenQuake workflow, as its primary scientific contribution [5]. Its October 2026 corrigendum restores an omitted 95-year hazard map in Figure 7 [17]. These studies provide context, not direct prior art on the cross-path zero-loss output defect examined here.
 
 At the same time, risk engines have strong reasons to avoid storing every zero-valued intermediate result. A realization may produce no loss for a particular aggregation tag, loss type or return period. Omitting such a row can reduce storage and processing costs. The optimization is valid only if later stages reconstruct the same mathematical object that would have been obtained from a dense representation.
 
@@ -79,7 +79,7 @@ This distinction must not be generalized to every missing value. An explicit NaN
 
 ## 3. Mathematical consequences
 
-Let \(q\) denote the total weight of omitted zero-loss realizations. The retained positive-loss realizations have total weight \(1-q\). Let \(Y\) be their normalized conditional distribution, with mean \(m\) and variance \(s^2\). The full loss variable is a mixture with a point mass at zero:
+Let \(q\) denote the total weight of omitted zero-loss realizations. The retained realizations (which may include explicit zeros) have total weight \(1-q\). For \(0\leq q<1\), let \(Y\) be their normalized conditional distribution, with mean \(m\) and variance \(s^2\). The full loss variable is a mixture with a point mass at zero:
 
 \[
 X \sim q\delta_0+(1-q)Y.
@@ -128,7 +128,7 @@ For \(x\geq0\), the full cumulative distribution is
 F_X(x)=q+(1-q)F_Y(x).
 \]
 
-For the left-continuous inverse-CDF definition of a quantile,
+For the generalized inverse-CDF quantile at \(0<p\leq1\), assuming nonnegative losses and \(q<1\),
 
 \[
 Q_X(p)=
@@ -138,7 +138,7 @@ Q_Y\left(\dfrac{p-q}{1-q}\right), & p>q.
 \end{cases}
 \]
 
-This expression describes the probability mixture; it does not imply that every software implementation uses the same interpolation rule. Hyndman and Fan document that statistical packages implement multiple sample-quantile definitions, making the selected definition part of the computational contract [8]. OpenQuake's general weighted-quantile helper interpolates over cumulative weights, while the scenario-risk quantile path corrected in 2026 uses an inverted-CDF calculation over event-level weights. Those implementation contracts must be tested separately.
+When \(q=1\), the entire distribution is a point mass at zero and no conditional distribution exists. This expression describes the probability mixture; it does not imply that every software implementation uses the same interpolation rule. Hyndman and Fan document that statistical packages implement multiple sample-quantile definitions, making the selected definition part of the computational contract [8]. OpenQuake's general weighted-quantile helper interpolates over cumulative weights, while the scenario-risk quantile path corrected in 2026 uses an inverted-CDF calculation over event-level weights. Those implementation contracts must be tested separately.
 
 ## 4. Longitudinal OpenQuake case study
 
@@ -255,7 +255,7 @@ OpenQuake's 2022 and 2026 corrections show that this is not a new statistical pr
 
 [8] Hyndman, R. J., and Fan, Y. (1996). “Sample Quantiles in Statistical Packages.” *The American Statistician*, 50(4), 361–365. https://doi.org/10.1080/00031305.1996.10473566
 
-[9] Lin, X., Simon, M., and Niu, N. (2018). “Exploratory Metamorphic Testing for Scientific Software.” *Computing in Science & Engineering*, 22(2), 78–87. https://doi.org/10.1109/MCSE.2018.2880577
+[9] Lin, X., Simon, M., and Niu, N. (2020; online 2018). “Exploratory Metamorphic Testing for Scientific Software.” *Computing in Science & Engineering*, 22(2), 78–87. https://doi.org/10.1109/MCSE.2018.2880577
 
 [10] OpenQuake Engine documentation. “Event Based Damage and Risk — The PML and the loss curves.” https://docs.openquake.org/oq-engine/manual/latest/user-guide/outputs/event-based-risk-outputs.html
 
@@ -270,3 +270,5 @@ OpenQuake's 2022 and 2026 corrections show that this is not a new statistical pr
 [15] Research validation repository, GitHub Actions Run #8. https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47471919347
 
 [16] Research validation repository, GitHub Actions Run #11. https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/47473520351
+
+[17] Markušić, S., et al. (2026). Correction: Probabilistic seismic hazard analysis for Croatia: hazard mapping and Eurocode 8 implications. *Bulletin of Earthquake Engineering*, 24, 12433. https://doi.org/10.1007/s10518-026-02706-3
