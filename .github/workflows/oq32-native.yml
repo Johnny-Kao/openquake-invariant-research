@@ -1,0 +1,109 @@
+name: OQ-32 native research validation
+on:
+  push:
+    branches: [research/oq32-sparse-loss-curves]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OQ_DISTRIBUTE: 'no'
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  NUMBA_NUM_THREADS: '1'
+jobs:
+  risklib:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify exact candidate and baseline
+        run: |
+          test "$(git rev-parse HEAD^)" = "17004cac554b8742aa6a8f80c28b7ae57b29dadd"
+          test "$(git rev-parse HEAD^^)" = "3df1e677db9b5d3932e8ac3a1ac3edd17296806e"
+          git diff --check HEAD^^ HEAD^
+          test "$(git rev-parse HEAD^:openquake/risklib/scientific.py)" = "ec7dd462dc7565f44b34442fe757bd0b417a562f"
+      - name: Native engine install
+        run: |
+          python install.py devel
+          source ~/openquake/bin/activate
+          pip install pytest pytest-xdist pytest-django flake8 ruff
+          pip install -r requirements-aelo-py-linux64.txt
+          pip check
+          oq engine --upgrade-db
+          python -c "from openquake.risklib import scientific; import numba; print(scientific.__file__, numba.config.DISABLE_JIT); assert not numba.config.DISABLE_JIT"
+      - name: Baseline invariants (performance fix must preserve results)
+        run: |
+          set -e
+          source ~/openquake/bin/activate
+          git restore --source=3df1e677db9b5d3932e8ac3a1ac3edd17296806e -- openquake/risklib/scientific.py
+          trap 'git restore --source=HEAD -- openquake/risklib/scientific.py' EXIT
+          python -m pytest -q openquake/risklib/tests/scientific_test.py::LossesByEventTestCase -k sparse_loss_curve --junitxml=baseline.xml
+      - name: Native differential and paired CPU/allocation benchmarks
+        run: |
+          source ~/openquake/bin/activate
+          git diff --exit-code -- openquake/risklib/scientific.py
+          mkdir -p .research/oq32/base/openquake/risklib
+          git show 3df1e677db9b5d3932e8ac3a1ac3edd17296806e:openquake/risklib/scientific.py > .research/oq32/base/openquake/risklib/scientific.py
+          python -m pip show numpy numba pandas
+          lscpu
+          PYTHONPATH="$PWD" python .research/oq32/validate32.py
+      - name: Prepare real JMA datastore
+        run: |
+          source ~/openquake/bin/activate
+          oq engine --run openquake/qa_tests_data/classical_bcr/case_1/job_risk.ini
+      - name: Relevant native suites
+        run: |
+          source ~/openquake/bin/activate
+          python -m pytest -q --doctest-modules openquake/risklib --junitxml=risklib.xml
+      - name: Architecture and style
+        if: always()
+        run: |
+          source ~/openquake/bin/activate
+          ruff check openquake
+          python -m pytest -q openquake/commands/tests/independence_test.py openquake/baselib/tests/flake8_test.py --junitxml=architecture_style.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq32-native-results
+          include-hidden-files: true
+          path: |
+            baseline.xml
+            risklib.xml
+            architecture_style.xml
+            .research/oq32/OQ32-final-results.json
+  calculator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Native engine install
+        run: |
+          test "$(git rev-parse HEAD^)" = "17004cac554b8742aa6a8f80c28b7ae57b29dadd"
+          python install.py devel
+          source ~/openquake/bin/activate
+          pip install pytest pytest-xdist pytest-django
+          pip install -r requirements-aelo-py-linux64.txt
+          pip check
+          oq engine --upgrade-db
+      - name: Complete event based risk QA without rewriting expected data
+        run: |
+          source ~/openquake/bin/activate
+          unset OQ_OVERWRITE
+          python -m pytest -q -n auto openquake/calculators/tests/event_based_risk_test.py --junitxml=qa.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq32-event-based-risk-qa
+          path: qa.xml
