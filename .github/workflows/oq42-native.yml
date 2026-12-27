@@ -1,0 +1,138 @@
+name: OQ-42 native research validation
+on:
+  push:
+    branches: [research/oq42-streaming-checksum]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OQ_DISTRIBUTE: 'no'
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  NUMBA_NUM_THREADS: '1'
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify exact candidate and baseline
+        run: |
+          test "$(git rev-parse HEAD^)" = "35d7b30ca9a8c6928624eaa145cbfb97fba63667"
+          test "$(git rev-parse HEAD^^)" = "3df1e677db9b5d3932e8ac3a1ac3edd17296806e"
+          test "$(git rev-parse HEAD^{tree})" != "0ebd3b7413a22870cbee0b8c29a543e1b763433b"
+          test "$(git rev-parse HEAD^^:openquake/commonlib/readinput.py)" = "de9f37ab673a707a0bd2298bf0b3fe1333571314"
+          test "$(git rev-parse HEAD:openquake/commonlib/readinput.py)" = "20a5a5850f1f319653d6251859f76d3ca83a017c"
+          test "$(git rev-parse HEAD:openquake/commonlib/tests/readinput_test.py)" = "beac6fc90466362bd9e92921816307629c2b5fc8"
+          git diff --check HEAD^^ HEAD^
+      - name: Native engine installation
+        run: |
+          python install.py devel
+          source ~/openquake/bin/activate
+          pip install pytest pytest-xdist pytest-django flake8 ruff
+          pip install -r requirements-aelo-py-linux64.txt
+          pip check
+          oq engine --upgrade-db
+          python -c "from openquake.commonlib import readinput; import numba; print(readinput.__file__, numba.config.DISABLE_JIT); assert not numba.config.DISABLE_JIT"
+      - name: Baseline RED bounded read plus compatibility and native integration
+        run: |
+          set -e
+          source ~/openquake/bin/activate
+          git restore --source=3df1e677db9b5d3932e8ac3a1ac3edd17296806e -- openquake/commonlib/readinput.py
+          trap 'git restore --source=HEAD -- openquake/commonlib/readinput.py' EXIT
+          set +e
+          python -m pytest -q openquake/commonlib/tests/readinput_test.py::ChecksumTestCase --junitxml=red.xml
+          result=$?
+          set -e
+          test "$result" -eq 1
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          cases=ET.parse('red.xml').findall('.//testcase')
+          assert len(cases)==3, cases
+          failed=[x.attrib['name'] for x in cases if x.find('failure') is not None]
+          assert failed==['test_checksum_bounded_reads'], failed
+          assert not any(x.find('error') is not None or x.find('skipped') is not None for x in cases)
+          print('Expected baseline RED; two checksum compatibility tests pass')
+          PY
+          PYTHONPATH="$PWD" python .research/oq42/integration.py > baseline-integration.json
+          cat baseline-integration.json
+      - name: Candidate GREEN and native integration equality
+        run: |
+          source ~/openquake/bin/activate
+          git diff --exit-code -- openquake/commonlib/readinput.py
+          python -m pytest -q openquake/commonlib/tests/readinput_test.py::ChecksumTestCase --junitxml=green.xml
+          PYTHONPATH="$PWD" python .research/oq42/integration.py > candidate-integration.json
+          cat candidate-integration.json
+          python - <<'PY'
+          import json
+          with open('baseline-integration.json') as a, open('candidate-integration.json') as b:
+              old,new=json.load(a),json.load(b)
+          assert len(old)==3 and old==new, (old,new)
+          print('Three native job INIs: identical checksum, HDF5, CLI and mocked DB lookup key')
+          PY
+      - name: Full native readinput tests (baseline control on failure)
+        run: |
+          source ~/openquake/bin/activate
+          set +e
+          python -m pytest -q openquake/commonlib/tests/readinput_test.py --junitxml=readinput.xml
+          result=$?
+          set -e
+          if [ "$result" -ne 0 ]; then
+            git restore --source=3df1e677db9b5d3932e8ac3a1ac3edd17296806e -- openquake/commonlib/readinput.py openquake/commonlib/tests/readinput_test.py
+            trap 'git restore --source=HEAD -- openquake/commonlib/readinput.py openquake/commonlib/tests/readinput_test.py' EXIT
+            set +e
+            python -m pytest -q openquake/commonlib/tests/readinput_test.py --junitxml=baseline-full.xml
+            baseline_result=$?
+            set -e
+            echo "Unchanged baseline suite exit status: $baseline_result; candidate status: $result"
+          fi
+          exit "$result"
+      - name: Architecture and style
+        if: always()
+        run: |
+          source ~/openquake/bin/activate
+          git diff --exit-code -- openquake/commonlib/readinput.py openquake/commonlib/tests/readinput_test.py
+          ruff check openquake
+          python -m pytest -q openquake/commands/tests/independence_test.py openquake/baselib/tests/flake8_test.py --junitxml=architecture_style.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq42-native-tests
+          path: |
+            red.xml
+            green.xml
+            readinput.xml
+            baseline-full.xml
+            baseline-integration.json
+            candidate-integration.json
+            architecture_style.xml
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Reproduce exact standard library checksum performance and differential
+        run: |
+          test "$(git rev-parse HEAD^)" = "35d7b30ca9a8c6928624eaa145cbfb97fba63667"
+          test "$(git rev-parse HEAD^^)" = "3df1e677db9b5d3932e8ac3a1ac3edd17296806e"
+          git show 3df1e677db9b5d3932e8ac3a1ac3edd17296806e:openquake/commonlib/readinput.py > .research/oq42/baseline_readinput.py
+          python .research/oq42/benchmark.py --baseline .research/oq42/baseline_readinput.py --candidate openquake/commonlib/readinput.py --qa-root openquake/qa_tests_data
+          cat .research/oq42/results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq42-checksum-benchmarks
+          include-hidden-files: true
+          path: .research/oq42/results.json
