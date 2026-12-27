@@ -1,3 +1,7 @@
+  [Johnny Kao]
+  * Align equal-length loss-ratio grids when combining classical risk
+    models in a taxonomy mapping.
+
   [Michele Simionato]
   * Fixed the impact jobs producing country reports, which were marked as
     complete before their outputs were available.

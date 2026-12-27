@@ -1695,6 +1695,26 @@ class RiskComputer(dict):
                         self.wdic[riskid, per] = weight
                 else:
                     self.wdic[riskid, peril] = weight
+        if self.calculation_mode == 'classical_risk' and len(self) > 1:
+            self._align_loss_ratios()
+
+    def _align_loss_ratios(self):
+        # make_curve_params fixes the resolution. Only align different grids.
+        first = next(iter(self.values())).loss_ratios
+        if all(rm.loss_ratios == first for rm in self.values()):
+            return
+        active = [rm for rid, rm in self.items()
+                  if self.wdic[rid, 'groundshaking'] != 0]
+        if not active:
+            return
+        # Break equal-resolution ties by grid values, not model IDs or order.
+        ratios = {lt: max(rm.loss_ratios[lt] for rm in active)
+                  for lt in self.loss_types}
+        for rid, rm in self.items():
+            if rm.loss_ratios != ratios:
+                # Risk models are shared between taxonomy mappings.
+                self[rid] = copy.copy(rm)
+                self[rid].loss_ratios = ratios
 
     def output(self, asset_df, haz, sec_losses=(), rndgen=None):
         """
