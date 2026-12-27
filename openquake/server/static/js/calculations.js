@@ -18,6 +18,9 @@ var refresh_calcs;
 var calc_page = 0;
 var calc_page_size = window.calc_list_page_size || 10;
 var calc_total = 0;
+// whether any job has a tag; updated by refresh_tag_selector and used
+// by render to hide the Tags column when there is nothing to show
+var any_tagged_job = true;
 
 var Calculation = Backbone.Model.extend({
     defaults: {
@@ -74,6 +77,15 @@ var CalculationTable = Backbone.View.extend({
     on_run_risk_clicked: function (e) {
         /* if a file input dialog has been opened do not refresh the calc table */
         this.can_be_rendered = false;
+        var view = this;
+        var enable = function () { view.can_be_rendered = true; };
+        // if the dialog is cancelled there is no change event, so the table
+        // would never be refreshed again: recent browsers fire a cancel
+        // event, the others give the focus back to the window when the
+        // dialog is closed (in that case wait, since a change event can
+        // follow the focus and must find the table still frozen)
+        $(e.currentTarget).find('input[type=file]').one('cancel', enable);
+        $(window).one('focus', function () { setTimeout(enable, 1000); });
     },
 
     on_run_risk_queued: function (e) {
@@ -128,9 +140,10 @@ var CalculationTable = Backbone.View.extend({
         var myXhr = $.ajax({url: gem_oq_server_url + "/v1/calc/" + calc_id + "/" + action,
                             type: "POST",
                             error: function (jqXHR, textStatus, errorThrown) {
-                                if (jqXHR.status == 403) {
-                                    diaerror.show_text(false, "Error", JSON.parse(jqXHR.responseText).error);
-                                }
+                                // any error, not only 403, must replace the
+                                // "..." of the dialog; the body may not be JSON
+                                diaerror.show_text(false, "Error", xhr_error_message(
+                                    jqXHR, 'Unable to ' + action + ' calculation ' + calc_id));
                             },
                             success: function (data, textStatus, jqXHR) {
                                 if(data.error) {
@@ -165,7 +178,7 @@ var CalculationTable = Backbone.View.extend({
                                 else {
                                     var out = "";
                                     var ct = 0;
-                                    for (s in data) {
+                                    for (var s in data) {
                                         if (data[s] == "")
                                             continue;
                                         out += '<p ' + (ct % 2 == 1 ? 'style="background-color: #ffffff;"' : '') + '>' + _.escape(data[s]) + '</p>';
@@ -205,77 +218,81 @@ var CalculationTable = Backbone.View.extend({
                                     obj.logIsNew = false;
                                 },
                                 success: function (data, textStatus, jqXHR) {
-                                    var delay = 250;
-
                                     if (is_new) {
                                         obj.logLines = 0;
                                         obj.logLinesAll = 0;
                                     }
-                                    else {
-                                        // if data is empty check if job is still running
-                                        if (is_running) {
-                                            if (data.length == 0) {
-                                                var ajax, status;
-
-                                                delay = 1000;
-
-                                                ajax = $.ajax({url: gem_oq_server_url + "/v1/calc/" + calc_id + "/status",
-                                                                async: false}).done(function (data) { status = data.is_running; });
-                                                if (status !== true) {
-                                                    is_running = false;
+                                    else if (is_running && data.length == 0) {
+                                        // if data is empty check if job is still running;
+                                        // the request is asynchronous, not to freeze the
+                                        // page, and it is stored in logXhr, so that it is
+                                        // aborted if the log is closed in the meantime
+                                        obj.logXhr = $.ajax({url: gem_oq_server_url + "/v1/calc/" + calc_id + "/status"})
+                                            .done(function (status) {
+                                                obj._show_log_lines(calc_id, data, was_running,
+                                                                    status.is_running === true, 1000);
+                                            })
+                                            .fail(function (jqXHR, textStatus) {
+                                                if (textStatus !== 'abort') {
+                                                    obj._show_log_lines(calc_id, data, was_running, false, 1000);
                                                 }
-                                            }
-                                        }
+                                            });
+                                        return;
                                     }
-                                    var out = "";
-
-                                    for (s in data) {
-                                        if (data[s] == "") {
-                                            obj.logLinesAll++;
-                                            continue;
-                                        }
-                                        out += '<p ' + (obj.logLines % 2 == 1 ? 'style="background-color: #ffffff;"' : '') + '>' + htmlEscape(data[s]) + '</p>';
-                                        obj.logLines++;
-                                        obj.logLinesAll++;
-                                    }
-
-                                    var title;
-                                    if (is_running) {
-                                        var dt;
-                                        dt = new Date();
-                                        title = "Log of calculation " + calc_id + " - " + dt.toString();
-                                    }
-                                    else if (was_running != is_running) {
-                                        title = "Log of calculation " + calc_id + " - finished";
-                                    }
-                                    else {
-                                        title = "Log of calculation " + calc_id;
-                                    }
-
-                                    if (obj.logIsNew) {
-                                        diaerror.show(true, title, out);
-                                    }
-                                    else {
-                                        diaerror.append(title, out);
-                                    }
-                                    if ($("#diaerror_scroll_enabled").prop( "checked" ) || was_running == false) {
-                                        diaerror.scroll_to_bottom($('.modal-body', diaerror.getdiv()));
-                                    }
-
-                                    if (is_running) {
-                                        function log_update(obj)
-                                        {
-                                            obj._show_log_priv(false, obj.logId, true, obj.logLinesAll);
-                                        }
-
-                                        obj.logTimeout = window.setTimeout(log_update, delay, obj);
-                                    }
-                                    else {
-                                        $('#diaerror_scroll_enabled_box').hide();
-                                    }
-
-                                    obj.logIsNew = false;
+                                    obj._show_log_lines(calc_id, data, was_running, is_running, 250);
                                 }});
+    },
+
+    _show_log_lines: function (calc_id, data, was_running, is_running, delay) {
+        var obj = this;
+        var out = "";
+
+        for (var s in data) {
+            if (data[s] == "") {
+                obj.logLinesAll++;
+                continue;
+            }
+            out += '<p ' + (obj.logLines % 2 == 1 ? 'style="background-color: #ffffff;"' : '') + '>' + htmlEscape(data[s]) + '</p>';
+            obj.logLines++;
+            obj.logLinesAll++;
+        }
+
+        var title;
+        if (is_running) {
+            var dt;
+            dt = new Date();
+            title = "Log of calculation " + calc_id + " - " + dt.toString();
+        }
+        else if (was_running != is_running) {
+            title = "Log of calculation " + calc_id + " - finished";
+        }
+        else {
+            title = "Log of calculation " + calc_id;
+        }
+
+        if (obj.logIsNew) {
+            diaerror.show(true, title, out);
+        }
+        else {
+            diaerror.append(title, out);
+        }
+        if ($("#diaerror_scroll_enabled").prop( "checked" ) || was_running == false) {
+            diaerror.scroll_to_bottom($('.modal-body', diaerror.getdiv()));
+        }
+
+        if (is_running) {
+            function log_update(obj)
+            {
+                obj._show_log_priv(false, obj.logId, true, obj.logLinesAll);
+            }
+
+            obj.logTimeout = window.setTimeout(log_update, delay, obj);
+        }
+        else {
+            $('#diaerror_scroll_enabled_box').hide();
+        }
+
+        obj.logIsNew = false;
     },
 
     show_log: function (e) {
@@ -361,6 +378,15 @@ var CalculationTable = Backbone.View.extend({
 
     render: function () {
         if (!this.can_be_rendered) return;
+        if (this.calculations.models.length === 0) {
+            this.$el.html(
+                '<div class="alert alert-info">No calculations found</div>'
+            );
+            this.table_html = null;
+            this.$el.find('.pagination').remove();
+            this.render_pagination();
+            return;
+        }
         var table_html = _.template(
             $('#calculation-table-template').html(), {
                 calculations: this.calculations.models
@@ -371,6 +397,9 @@ var CalculationTable = Backbone.View.extend({
             this.$el.html(table_html);
             this.table_html = table_html;
         }
+        // the template always draws the Tags column, so re-apply the
+        // visibility after each render
+        this.$el.find('.tag-column-table').toggle(any_tagged_job);
         this.$el.find('.pagination').remove();
         this.render_pagination();
     }
@@ -384,6 +413,7 @@ function setTimer() {
     closeTimer();
     refresh_calcs = setInterval(function () {
         refresh_tag_selector();
+        populate_filter_dropdowns();
         fetch_calc_page();
     }, 3000);
 }
@@ -405,15 +435,37 @@ function get_calc_list_params() {
     if (filter_by_tag) {
         params.filter_by_tag = filter_by_tag;
     }
+    var search = $('input#search_input').val().trim();
+    if (search) {
+        params.search = search;
+    }
+    var calc_mode = $('select#calc_mode_selector').val();
+    if (calc_mode) {
+        params.calculation_mode = calc_mode;
+    }
+    var status = $('select#status_selector').val();
+    if (status) {
+        params.status = status;
+    }
+
     return params;
 }
+
+// the pending requests of the calculation list: a new request aborts the
+// previous one, so that a slow reply (e.g. for the page shown before) cannot
+// arrive later and overwrite the newer one
+var calc_list_xhr = null;
+var calc_count_xhr = null;
 
 function fetch_calc_count() {
     var params = get_calc_list_params();
     delete params.limit;
     delete params.offset;
     params.count_only = '1';
-    $.getJSON(gem_oq_server_url + "/v1/calc/list/count?" +
+    if (calc_count_xhr) {
+        calc_count_xhr.abort();
+    }
+    calc_count_xhr = $.getJSON(gem_oq_server_url + "/v1/calc/list/count?" +
               $.param(params), function (count) {
         calc_total = count;
         var last_page = Math.max(0, Math.ceil(
@@ -431,7 +483,10 @@ function fetch_calc_page() {
     var params = get_calc_list_params();
     calculations.url = gem_oq_server_url + "/v1/calc/list?" +
         $.param(params);
-    calculations.fetch({reset: true});
+    if (calc_list_xhr) {
+        calc_list_xhr.abort();
+    }
+    calc_list_xhr = calculations.fetch({reset: true});
     fetch_calc_count();
 }
 
@@ -441,12 +496,11 @@ function set_calc_list_params() {
 }
 
 function refresh_tag_selector() {
-    $.getJSON('/v1/calc/list_tags', function(resp) {
-        if (resp.tags.length == 0) {
-            $("div#tag-filters").hide();
-        } else {
-            $("div#tag-filters").show();
-        }
+    if (!$('#tag_selector').length) return;
+    $.getJSON(gem_oq_server_url + '/v1/calc/list_tags', function(resp) {
+        any_tagged_job = resp.any_tagged_job;
+        $("div#tag-filters").toggle(resp.tags.length > 0);
+        $(".tag-column-table").toggle(any_tagged_job);
         const tag_selector = $('#tag_selector');
         const selected_tag = tag_selector.val();
         tag_selector.empty();
@@ -472,3 +526,54 @@ $('select#tag_selector').change(function() {
     set_calc_list_params();
 });
 
+var search_timeout = null;
+$('input#search_input').on('input', function() {
+    if (search_timeout) window.clearTimeout(search_timeout);
+    search_timeout = window.setTimeout(function() {
+        calc_page = 0;
+        fetch_calc_page();
+    }, 300);
+});
+
+$('select#calc_mode_selector').change(function() {
+    set_calc_list_params();
+});
+$('select#status_selector').change(function() {
+    set_calc_list_params();
+});
+
+// Rebuild the options of a filter <select> only if they changed, so that
+// the periodic refresh does not close a dropdown the user is browsing.
+// The current selection is kept even if no longer present in the DB,
+// otherwise the filter would be silently reset to "all".
+function update_filter_select($sel, values) {
+    var selected = $sel.val();
+    if (selected && !values.includes(selected)) {
+        values = values.concat([selected]);
+    }
+    var current = $sel.find('option').map(function() {
+        return this.value;
+    }).get().slice(1);  // skip the "all" option
+    if (current.join('\n') === values.join('\n')) {
+        return;
+    }
+    $sel.empty().append('<option value="">all</option>');
+    $.each(values, function(_, v) {
+        $sel.append($('<option>').val(v).text(v));
+    });
+    $sel.val(selected);
+}
+
+function populate_filter_dropdowns() {
+    $.getJSON(gem_oq_server_url + "/v1/calc/list_filter_values",
+              function(resp) {
+        update_filter_select($('select#calc_mode_selector'),
+                             resp.calculation_modes);
+        update_filter_select($('select#status_selector'), resp.statuses);
+    }).fail(function(jqXHR, textStatus, errorThrown) {
+        console.error('Error fetching filter values:', textStatus,
+                      errorThrown);
+    });
+}
+
+populate_filter_dropdowns();

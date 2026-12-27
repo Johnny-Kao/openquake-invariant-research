@@ -31,8 +31,6 @@ from openquake.hazardlib.aspect_ratio import (
     MagDepAspectRatio, get_aspect_ratio)
 from openquake.hazardlib.source.multi_fault import MultiFaultSource
 from openquake.hazardlib.source.base import get_code2cls
-from openquake.hazardlib.geo.surface.kite_fault import (
-    get_profiles_from_simple_fault_data)
 
 U32 = numpy.uint32
 F32 = numpy.float32
@@ -305,12 +303,19 @@ class RuptureConverter(object):
                 self.rupture_mesh_spacing,
                 dip_spacing=(self.rupture_mesh_spacing
                              if self.dip_spacing == 'inferred' else None))
+            # keep the declared lower seismogenic depth for the PFD
+            # calculator: the bottom of the mesh is off by up to half the
+            # mesh spacing down dip
+            surface.original_zbot = float(~surface_node.lowerSeismoDepth)
         elif surface_node.tag.endswith('complexFaultGeometry'):
             if not self.complex_fault_mesh_spacing:
                 raise ValueError('complex_fault_mesh_spacing is not set!')
+            edges = self.geo_lines(surface_node)
             surface = geo.ComplexFaultSurface.from_fault_data(
-                self.geo_lines(surface_node),
-                self.complex_fault_mesh_spacing)
+                edges, self.complex_fault_mesh_spacing)
+            # and the deepest point of the declared bottom edge
+            surface.original_zbot = float(
+                max(point.depth for point in edges[-1]))
         elif surface_node.tag.endswith('griddedSurface'):
             with context(self.fname, surface_node):
                 coords = split_coords_3d(~surface_node.posList)
@@ -452,6 +457,10 @@ class SourceConverter(RuptureConverter):
     """
     Convert sources from valid nodes into Hazardlib objects.
     """
+    # set by the displacement calculator, which floats the ruptures over
+    # the whole width of the simple faults
+    ignore_hypo_depths = False
+
     def __init__(self, investigation_time=50., rupture_mesh_spacing=5.,
                  complex_fault_mesh_spacing=None, width_of_mfd_bin=1.0,
                  area_source_discretization=None,
@@ -834,6 +843,15 @@ class SourceConverter(RuptureConverter):
                 fault_trace, ~geom.dip, ~node.rake,
                 source.HypoData(hypo_list, slip_list, hypo_depth_list))
             simple.dip_spacing = self.dip_spacing
+            if self.ignore_hypo_depths and simple.hypo_depth_list:
+                # removed before the source is sampled, split, compared
+                # with its copies or counted
+                logging.warning(
+                    'Source %s: hypoDepthDist is not used by the '
+                    'displacement calculator: the ruptures float over the '
+                    'whole width, and P(SR | m) gives the probability of '
+                    'surface rupture', simple.source_id)
+                simple.hypo_depth_list = ()
             rate_frac = node.attrib.get('rateFrac')
             if rate_frac is not None:
                 simple.rate_frac = float(rate_frac)
@@ -876,14 +894,19 @@ class SourceConverter(RuptureConverter):
                 node['id'], node['name'], node.attrib.get('tectonicRegion'),
                 mfd, self.rupture_mesh_spacing, msr, rar,
                 self.get_tom(node))
-            if not as_kite:
-                # simple fault geometry: build the profiles from the trace
-                profiles = get_profiles_from_simple_fault_data(
-                    fault_trace, ~geom.upperSeismoDepth,
-                    ~geom.lowerSeismoDepth, ~geom.dip,
-                    self.rupture_mesh_spacing)
-            outsrc = source.KiteFaultSource.from_param(
-                param, profiles, ~node.rake, xstep, ystep)
+            if as_kite:
+                outsrc = source.KiteFaultSource.from_param(
+                    param, profiles, ~node.rake, xstep, ystep)
+            else:
+                # simple fault geometry: build the profiles from the trace;
+                # the source keeps the geometry (``simple_geometry``)
+                outsrc = source.KiteFaultSource.as_simple_fault(
+                    param.source_id, param.name, param.trt, param.mfd,
+                    param.rms, param.msr, param.rar, param.tom,
+                    upper_seismogenic_depth=~geom.upperSeismoDepth,
+                    lower_seismogenic_depth=~geom.lowerSeismoDepth,
+                    fault_trace=fault_trace, dip=~geom.dip, rake=~node.rake,
+                    floating_x_step=xstep, floating_y_step=ystep)
         return outsrc
 
     def convert_complexFaultSource(self, node):

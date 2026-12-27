@@ -17,9 +17,10 @@
 # along with OpenQuake. If not, see <http://www.gnu.org/licenses/>.
 
 import os
+import ast
+import shutil
 import sys
 import time
-import shutil
 import logging
 import getpass
 import cProfile
@@ -50,13 +51,18 @@ def engine_profile(jobctx, nrows):
 
 # ########################## run_site ############################## #
 
+def _parse_vs30(vs30):
+    # '260,365,530' -> '260 365 530', the format read by the engine
+    values = ast.literal_eval('(%s,)' % str(vs30).replace(' ', ','))
+    return ' '.join(str(v) for v in values)
+
 
 # NB: this is called by the action mosaic/.gitlab-ci.yml
 def from_file(fname, mosaic_dir, asce_dir, concurrent_jobs,
               asce_version, vs30, job_ini=None):
     """
-    Run an AELO analysis on the given sites and returns an array with
-    the ASCE-41 parameters.
+    Run an AELO analysis on the given sites, store the ASCE 7 and ASCE 41
+    parameters of each model in asce_dir and return the calculation IDs.
 
     The CSV file must contain in each row a site identifier
     starting with the 3-character code of the mosaic model that covers it, and
@@ -94,8 +100,10 @@ def from_file(fname, mosaic_dir, asce_dir, concurrent_jobs,
     sites_df['model'] = geolocate(lonlats, mosaic_df)
     count_sites_per_model = collections.Counter(sites_df.model)
     print(count_sites_per_model)
-    if 'vs30' not in sites_df.keys():
+    if vs30 is not None:  # the command line overrides the vs30 column
         sites_df['vs30'] = [vs30] * len(sites_df)
+    elif 'vs30' not in sites_df.keys():
+        sites_df['vs30'] = ['760'] * len(sites_df)
     models = []
     for vs30, dvf in sites_df.groupby('vs30'):
         # vs30 is a string and can contain multiple values, like '260 365 530'
@@ -120,10 +128,15 @@ def from_file(fname, mosaic_dir, asce_dir, concurrent_jobs,
                        siteid=' '.join(map(str, ids[model])))
             params = get_params_from(dic, mosaic_dir, job_ini=job_ini)
             params['exports'] = 'csv'
-            params['export_dir'] = os.path.abspath(os.path.join(asce_dir, model))
+            params['export_dir'] = os.path.abspath(
+                os.path.join(asce_dir, model))
             # del params['postproc_func']
             allparams.append(params)
             models.append(model)
+    if len(set(models)) < len(models):
+        logging.info('The vs30 column of the csv file has several values for '
+                     'the same model: the summary ASCE tables show only one '
+                     'of them, the ASCE files of each vs30 value are kept')
     print('Considering %d sites (excluding USA)' %
           (sum(len(ls) for ls in ids.values())))
 
@@ -132,10 +145,11 @@ def from_file(fname, mosaic_dir, asce_dir, concurrent_jobs,
     logctxs = engine.create_jobs(
         allparams, loglevel, None, getpass.getuser(), None)
     engine.run_jobs(logctxs, concurrent_jobs)
-    # oq mosaic run_site is used only in the tests: the exported files
-    # are not needed, except for testing that the export works
-    for model in models:
-        shutil.rmtree(os.path.join(asce_dir, model), ignore_errors=True)
+    # the CSV files exported in <asce_dir>/<model> are kept, except in the
+    # tests with OQ_TEST set, where they are needed only to test the export
+    if os.environ.get('OQ_TEST'):
+        for model in models:
+            shutil.rmtree(os.path.join(asce_dir, model), ignore_errors=True)
     out = []
     count_errors = 0
     asce = {}
@@ -159,8 +173,7 @@ def from_file(fname, mosaic_dir, asce_dir, concurrent_jobs,
     dt = (time.time() - t0) / 60
     print('Total time: %.1f minutes' % dt)
     if not asce:
-        # serious problem to debug
-        breakpoint()
+        sys.exit('No ASCE results: see the errors above')
     for name, table in asce.items():
         fname = os.path.abspath(f'{asce_dir}/{name}.org')
         with open(fname, 'w') as f:
@@ -173,11 +186,11 @@ def from_file(fname, mosaic_dir, asce_dir, concurrent_jobs,
 
 def run_site(lonlat_or_fname, mosaic_dir=None, asce_dir=None,
              *, hc: int = None, slowest: int = None,
-             concurrent_jobs: int = None, vs30: float = 760,
-             asce_version: str = oqvalidation.OqParam.asce_version.default, 
+             concurrent_jobs: int = None, vs30: str = None,
+             asce_version: str = oqvalidation.OqParam.asce_version.default,
              job_ini: str = None):
     """
-    Run a PSHA analysis on the given sites or given a CSV file
+    Run an AELO analysis on the given sites or given a CSV file
     formatted as described in the 'from_file' function. For instance
 
     # oq mosaic run_site 10,20:30,40:50,60
@@ -189,13 +202,16 @@ def run_site(lonlat_or_fname, mosaic_dir=None, asce_dir=None,
     except ImportError:
         sys.exit('Please install the rtgmpy wheel')
     mosaic_dir = mosaic_dir or config.directory.mosaic_dir
+    if vs30 is not None:
+        vs30 = _parse_vs30(vs30)
     if lonlat_or_fname.endswith('.csv'):
         return from_file(lonlat_or_fname, mosaic_dir, asce_dir,
                          concurrent_jobs, asce_version, vs30, job_ini)
     sites = lonlat_or_fname.replace(',', ' ').replace(':', ',')
     params = get_params_from(
-        dict(sites=sites, vs30=vs30, asce_version=asce_version), mosaic_dir, 
-        config=job_ini) 
+        dict(sites=sites, vs30=vs30 or '760', asce_version=asce_version),
+        mosaic_dir,
+        job_ini=job_ini)
     logging.root.handlers = []  # avoid breaking the logs
     [jobctx] = engine.create_jobs([params], config.distribution.log_level,
                                   None, getpass.getuser(), hc)
@@ -212,7 +228,8 @@ run_site.asce_dir = 'directory where to store the results'
 run_site.hc = 'previous calculation ID'
 run_site.slowest = 'profile and show the slowest operations'
 run_site.concurrent_jobs = 'maximum number of concurrent jobs'
-run_site.vs30 = 'vs30 value for the calculation; ignored if in lonlat csv file'
+run_site.vs30 = ('vs30 value(s), comma-separated, e.g. 260,365,530; '
+                 'it overrides the vs30 column of the csv file, if any')
 run_site.asce_version = dict(
     help='ASCE version',
     choices=oqvalidation.OqParam.asce_version.validator.choices)
@@ -244,7 +261,6 @@ def build_params(model, trunclevel, mindist, extreme_gmv, gmf):
         if trunclevel != TRUNC_LEVEL:
             params['truncation_level'] = str(trunclevel)
         # params['minimum_intensity'] = '1.0'
-        os.environ['OQ_SAMPLE_SITES'] = '.01'
     else:  # rups only
         params['minimum_magnitude'] = '5.0'
         params['ground_motion_fields'] = 'false'
@@ -254,7 +270,7 @@ def build_params(model, trunclevel, mindist, extreme_gmv, gmf):
               'minimum_distance', 'extreme_gmv'):
         logging.info('%s = %s' % (p, params[p]))
     logging.root.handlers = []  # avoid breaking the logs
-    params['mosaic_model'] = logs.get_tag(ini)
+    params['mosaic_model'] = model
     return params
 
 
@@ -267,6 +283,23 @@ def sample_rups(models, gmfs=False, *,
     Sample the ruptures of the given models in the mosaic
     with an effective investigation time of 100,000 years
     """
+    # the environment variable applies only to the calculations of this call
+    old = os.environ.get('OQ_SAMPLE_SITES')
+    if gmfs:
+        os.environ['OQ_SAMPLE_SITES'] = '.01'
+    try:
+        _sample_rups(models, gmfs, trunclevel=trunclevel, mindist=mindist,
+                     extreme_gmv=extreme_gmv, slowest=slowest)
+    finally:
+        if old is None:
+            os.environ.pop('OQ_SAMPLE_SITES', None)
+        else:
+            os.environ['OQ_SAMPLE_SITES'] = old
+
+
+def _sample_rups(models, gmfs=False, *, trunclevel, mindist, extreme_gmv,
+                 slowest):
+    # the calculations behind sample_rups
     if not config.directory.mosaic_dir:
         sys.exit('mosaic_dir is not specified in openquake.cfg')
 
@@ -300,7 +333,9 @@ sample_rups.slowest = 'profile and show the slowest operations'
 impact_res = dict(count_errors=0, res_list=[])
 
 
-def callback(job_id, params, exc=None):
+def callback(job_id, params, exc=None, warnings=None):
+    # called by main_cmd at the end of each job; the warnings describe the
+    # outcome of the country impact reports, which are not requested here
     if exc:
         logging.error(str(exc), exc_info=True)
         impact_res['count_errors'] += 1
@@ -327,6 +362,7 @@ def impact(exposure_hdf5='', *,
     """
     if not exposure_hdf5 and not config.directory.mosaic_dir:
         sys.exit('mosaic_dir is not specified in openquake.cfg')
+    impact_res.update(count_errors=0, res_list=[])  # reset the results
     trt = ''
     truncation_level = ''  # depends on the magnitude
     ses_seed = '42'

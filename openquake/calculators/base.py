@@ -665,7 +665,7 @@ class HazardCalculator(BaseCalculator):
                 raise MemoryError('You have only %.1f GB available' % avail)
         self._read_risk1()
         self._read_risk2()
-        self._read_risk3()
+        self._finalize_sitecol()
         self._set_amplifier()
 
         if (oq.calculation_mode == 'event_based' and
@@ -1191,7 +1191,7 @@ class HazardCalculator(BaseCalculator):
                         f'in the target exposure model'
                     )
                 
-    def _read_risk3(self):
+    def _finalize_sitecol(self):
         oq = self.oqparam
         station_sids = set()
         if 'station_data' in oq.inputs:
@@ -1245,16 +1245,9 @@ class HazardCalculator(BaseCalculator):
                                                     station_sids=station_sids)
 
             if oq.override_vs30:
-                # override vs30, z1pt0 and z2pt5
-                if len(self.sitecol) == 1:
-                    # tested in classical/case_08
-                    self.sitecol.array['vs30'] = -999
-                self.sitecol = self.sitecol.multiply(oq.override_vs30)
-                names = self.sitecol.array.dtype.names
-                if 'z1pt0' in names:
-                    self.sitecol.calculate_z1pt0()
-                if 'z2pt5' in names:
-                    self.sitecol.calculate_z2pt5()
+                self._override_vs30()
+                # the copies of each site must have unique custom_site_id
+                self.sitecol.check_custom_site_id()
 
             # NaN check on core params after final site-model association:
             # catches silent zero hazard from missing z1pt4 and similar
@@ -1271,6 +1264,18 @@ class HazardCalculator(BaseCalculator):
             elif 'complete' in self.datastore.parent:
                 # fix: the sitecol is not complete
                 self.sitecol.complete = self.datastore.parent['complete']
+
+    def _override_vs30(self):
+        # override vs30, z1pt0 and z2pt5 of all the sites, also of the ones
+        # with a vs30 from the site model: tested in classical/case_08 and
+        # classical/case_38
+        self.sitecol.array['vs30'] = -999
+        self.sitecol = self.sitecol.multiply(self.oqparam.override_vs30)
+        names = self.sitecol.array.dtype.names
+        if 'z1pt0' in names:
+            self.sitecol.calculate_z1pt0()
+        if 'z2pt5' in names:
+            self.sitecol.calculate_z2pt5()
 
     def _set_amplifier(self):
         """
@@ -1669,6 +1674,46 @@ def import_ruptures_hdf5(h5, fnames):
         assert rup_id == rup['id'], (rup_id, rup['id'])
 
 
+# Keep all GMF rows at sites not covered by any earlier input file.
+def _import_gmf_rows(dstore, fname, conv, covered, event_offset,
+                     num_events):
+    logging.warning('Importing %s', fname)
+    site_ids = pandas.Series(conv, dtype=numpy.int64)
+    present = numpy.zeros_like(covered)
+    with hdf5.File(fname, 'r') as f:
+        imts = f['gmf_data'].attrs['imts'].split()
+        size = len(f['gmf_data/sid'])
+        logging.info('Reading %s rows from %s', format(size, '_'), fname)
+        # Relevant-GMF exports preserve original IDs but count only
+        # the exported events. Fit those IDs into this file's event range.
+        eids = f['gmf_data/eid']
+        sparse_ids = None
+        if any((eids[slc] >= num_events).any() for slc in
+               general.gen_slices(0, size, 10_000_000)):
+            sparse_ids = numpy.unique(eids[:])
+            if len(sparse_ids) > num_events:
+                raise ValueError(f'{fname}: more GMF event IDs than events')
+        for slc in general.gen_slices(0, size, 10_000_000):
+            df = f.read_df('gmf_data', slc=slc)
+            sids = df.sid.map(site_ids).to_numpy(numpy.int64, na_value=-1)
+            keep = sids >= 0
+            keep[keep] = ~covered[sids[keep]]
+            sids = sids[keep]
+            present[sids] = True
+            df = df.loc[keep].copy()
+            df['sid'] = sids.astype(U32)
+            if sparse_ids is not None:
+                df['eid'] = numpy.searchsorted(
+                    sparse_ids, df.eid.to_numpy()).astype(U32)
+            df['eid'] += event_offset
+            for col in df.columns:
+                # Columns were positional before v3.24.
+                name = imts[int(col[4:])] if col.startswith('gmv_') else col
+                hdf5.extend(dstore[f'gmf_data/{name}'], df[col])
+    # Sites can recur across chunks of the same file.
+    covered |= present
+
+
 def import_gmfs_hdf5(dstore, oq):
     """
     Import in the datastore a ground motion field HDF5 file.
@@ -1694,7 +1739,6 @@ def import_gmfs_hdf5(dstore, oq):
                     len(fnames), general.humansize(size))
     attrs = _getset_attrs(oq)
     E = sum(attrs['num_events'])
-    rups = []
     if len(fnames) == 1:
         with hdf5.File(fnames[0], 'r') as f:
             dstore['sitecol'] = f['sitecol']  # complete by construction
@@ -1719,31 +1763,11 @@ def import_gmfs_hdf5(dstore, oq):
         convs = import_sites_hdf5(dstore, fnames)
         create_gmf_data(dstore, oq.all_imts(), E=E,
                         R=oq.number_of_logic_tree_samples)
-        num_ev_rup_site = []
-        fileno = 0
+        covered = numpy.zeros(len(dstore['sitecol/sids']), bool)
         nE = 0
         for fname, conv, ne in zip(fnames, convs, attrs['num_events']):
-            logging.warning('Importing %s', fname)
-            with hdf5.File(fname, 'r') as f:
-                fileno += 1
-                imtlist = f['gmf_data'].attrs['imts'].split()
-                size = len(f['gmf_data/sid'])
-                logging.info('Reading {:_d} rows from {}'.format(size, fname))
-                sids = numpy.array(list(conv))
-                for slc in general.gen_slices(0, size, 10_000_000):
-                    df = f.read_df('gmf_data', slc=slc)
-                    df = df[numpy.isin(df.sid, sids)]
-                    for sid, idx in conv.items():
-                        df.loc[df.sid == sid, 'sid'] = idx
-                    df['eid'] += nE  # add an offset to the event IDs
-                    for col in df.columns:
-                        if col.startswith('gmv_'):  # before v3.24
-                            name = imtlist[int(col[4:])]
-                        else:
-                            name = col
-                        hdf5.extend(dstore[f'gmf_data/{name}'], df[col])
+            _import_gmf_rows(dstore, fname, conv, covered, nE, ne)
             nE += ne
-            num_ev_rup_site.append((nE, len(rups), len(conv)))
         oq.hazard_imtls = {imt: [0] for imt in attrs['imts']}
 
     return _store_events(E, oq.number_of_logic_tree_samples, dstore)
@@ -1754,7 +1778,11 @@ def _store_events(E, n, dstore):
     rel = numpy.unique(dstore['gmf_data/eid'][:])
     e = len(rel)
     assert E >= e, (E, e)
-    events['id'] = numpy.concatenate([rel, numpy.arange(E-e) + rel.max() + 1])
+    if e and rel[-1] >= E:  # single-file import with legacy sparse IDs
+        events['id'] = numpy.concatenate(
+            [rel, numpy.arange(E - e) + rel[-1] + 1])
+    else:
+        events['id'] = numpy.arange(E, dtype=U32)
     logging.info('Storing %d events, %d relevant', E, e)
     dstore['events'] = events
     if n:
@@ -2023,7 +2051,8 @@ def store_gmfs_from_shakemap(calc, haz_sitecol, assetcol):
                         oq.get_total_residual_correlation_model(),
                         'between_event_model':
                         oq.get_between_event_correlation_model(),
-                        'cholesky_limit': oq.cholesky_limit}
+                        'cholesky_limit': oq.cholesky_limit,
+                        'region_grid_spacing': oq.region_grid_spacing}
         else:
             # no correlation required, basic calculation is faster
             gmf_dict = {'kind': 'basic'}

@@ -17,6 +17,7 @@
 # along with OpenQuake. If not, see <http://www.gnu.org/licenses/>.
 
 # NB: run these tests with OQ_APPLICATION_MODE unset (empty),
+import io
 import os
 import re
 import sys
@@ -25,6 +26,7 @@ import pprint
 import numpy
 import gzip
 import logging
+import zipfile
 import django
 from django.test import LiveServerTestCase, override_settings
 from threading import Event
@@ -77,6 +79,17 @@ class EngineServerPublicModeTestCase(EngineServerTestCase):
         response = self.c.get('/v1/authentication/status')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {'authentication_required': False})
+
+    def test_calc_list_malformed_filters(self):
+        # malformed filters give HTTP 400, not 500
+        for params in [dict(limit='abc'), dict(offset='x'),
+                       dict(is_running='maybe'), dict(preferred_only='y')]:
+            for path in ['/v1/calc/list', '/v1/calc/list/count']:
+                resp = self.c.get(path, params)
+                self.assertEqual(resp.status_code, 400, (path, params))
+        # limit=-1 means no limit
+        resp = self.c.get('/v1/calc/list', dict(limit='-1'))
+        self.assertEqual(resp.status_code, 200)
 
     def test_404(self):
         # looking for a missing calc_id
@@ -241,7 +254,9 @@ class EngineServerPublicModeTestCase(EngineServerTestCase):
 
     def test_abort(self):
         resp = self.c.post('/v1/calc/0/abort')  # 0 is a non-existing job
-        print(resp.content.decode('utf8'))
+        # before, the answer was 200 with an error message
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp.json(), {'error': 'Unknown job 0'})
 
     def test_err_1(self):
         # NOTE: avoiding to print the expected traceback
@@ -277,6 +292,40 @@ class EngineServerPublicModeTestCase(EngineServerTestCase):
         logging.disable(logging.NOTSET)
         self.assertIn('There are no .ini files in the archive', resp['tb_str'])
         self.post('%s/remove' % resp['job_id'])
+
+    def archive_with_path_outside(self):
+        # an archive whose job.ini refers to a file which is not in it
+        dirname = os.path.dirname(case_01.__file__)
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, 'w') as z:
+            for name in ('source_model.xml', 'source_model_logic_tree.xml',
+                         'gsim_logic_tree.xml'):
+                z.write(os.path.join(dirname, name), name)
+            with open(os.path.join(dirname, 'job.ini')) as f:
+                ini = f.read()
+            z.writestr('job.ini', ini + '\n[extra]\n'
+                       'site_model_file = ../site_model.csv\n')
+        buf.seek(0)
+        buf.name = 'archive.zip'
+        return buf
+
+    def test_run_path_outside_the_archive(self):
+        logging.disable(logging.CRITICAL)
+        resp = self.post('run', dict(archive=self.archive_with_path_outside()))
+        logging.disable(logging.NOTSET)
+        self.assertEqual(resp.status_code, 500)
+        js = resp.json()
+        self.assertIn('must be among the uploaded files',
+                      '\n'.join(js['traceback']))
+        self.post('%s/remove' % js['job_id'])
+
+    def test_validate_path_outside_the_archive(self):
+        resp = self.post('validate_zip',
+                         dict(archive=self.archive_with_path_outside()))
+        self.assertEqual(resp.status_code, 200)
+        dic = resp.json()
+        self.assertFalse(dic['valid'])
+        self.assertIn('must be among the uploaded files', dic['error_msg'])
 
     def test_run_ini(self):
         job_ini = os.path.join(os.path.dirname(case_01.__file__), 'job.ini')

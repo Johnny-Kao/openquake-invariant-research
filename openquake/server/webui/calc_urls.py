@@ -24,7 +24,7 @@ from openquake.server import views
 urlpatterns = [
     re_path(r'^list$', views.calc_list),
     re_path(r'^list/count$', views.calc_count),
-    re_path(r'^jobs_from_inis$', views.jobs_from_inis),
+    re_path(r'^list_filter_values$', views.calc_filter_values),
     re_path(r'^(\d+)/status$', views.calc_list),
     re_path(r'^(\d+)$', views.calc, name='calc'),
     re_path(r'^(\d+)/datastore$', views.calc_datastore),
@@ -43,19 +43,22 @@ urlpatterns = [
     re_path(r'^(\d+)/result/list$', views.calc_results),
     re_path(r'^(\d+)/share$', views.calc_share),
     re_path(r'^(\d+)/unshare$', views.calc_unshare),
-    # Tagging
-    re_path(r'^list_tags$', views.calc_list_tags),
-    path('create_tag/<str:tag_name>', views.calc_create_tag),
-    path('delete_tag/<str:tag_name>', views.calc_delete_tag),
-    path('<int:calc_id>/add_tag/<str:tag_name>', views.calc_add_tag),
-    path('<int:calc_id>/remove_tag/<str:tag_name>', views.calc_remove_tag),
-    path('<int:calc_id>/set_preferred_job_for_tag/<str:tag_name>',
-         views.calc_set_preferred_job_for_tag),
-    path('unset_preferred_job_for_tag/<str:tag_name>',
-         views.calc_unset_preferred_job_for_tag),
-    path('get_preferred_job_for_tag/<str:tag_name>',
-         views.calc_get_preferred_job_for_tag),
 ]
+if settings.APPLICATION_MODE != 'AELO':
+    urlpatterns.extend([
+        # Tagging
+        re_path(r'^list_tags$', views.calc_list_tags),
+        path('create_tag/<str:tag_name>', views.calc_create_tag),
+        path('delete_tag/<str:tag_name>', views.calc_delete_tag),
+        path('<int:calc_id>/add_tag/<str:tag_name>', views.calc_add_tag),
+        path('<int:calc_id>/remove_tag/<str:tag_name>', views.calc_remove_tag),
+        path('<int:calc_id>/set_preferred_job_for_tag/<str:tag_name>',
+             views.calc_set_preferred_job_for_tag),
+        path('unset_preferred_job_for_tag/<str:tag_name>',
+             views.calc_unset_preferred_job_for_tag),
+        path('get_preferred_job_for_tag/<str:tag_name>',
+             views.calc_get_preferred_job_for_tag),
+    ])
 if settings.APPLICATION_MODE == 'AELO':
     urlpatterns.extend([
         re_path(r'^aelo_run$', views.aelo_run),
@@ -91,6 +94,9 @@ elif settings.APPLICATION_MODE != 'READ_ONLY':
         re_path(r'^(\d+)/remove$', views.calc_remove),
         re_path(r'^run$', views.calc_run),
         re_path(r'^run_ini$', views.calc_run_ini),
+        # like run_ini, it reads job.ini files given by their path on the
+        # server, so it is mounted only in the modes that can run them
+        re_path(r'^jobs_from_inis$', views.jobs_from_inis),
         re_path(r'^validate_ini$', views.validate_ini),
         re_path(r'^validate_zip$', views.validate_zip),
     ])

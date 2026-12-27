@@ -50,15 +50,16 @@ jobs:
           echo "Test WEBUI HEADLESS"
           cat > ./.env << EOF
           OQ_APPLICATION_MODE=RESTRICTED
+          OQ_ALLOWED_HOSTS=localhost,127.0.0.1
           OQ_ADMIN_USERNAME=user
           OQ_ADMIN_PASSWORD=login
           OQ_ADMIN_EMAIL=user@login.input
-          EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend'
+          EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
           EMAIL_HOST=smtp.gmail.com
           EMAIL_PORT=587
           EMAIL_USE_TLS=True
-          EMAIL_HOST_USER=admin@reply.com
-          EMAIL_HOST_PASSWORD=polhjuih@
+          EMAIL_USER=admin@reply.com
+          EMAIL_PASS=polhjuih@
           EMAIL_SUPPORT=noreply@reply.com
           DJANGO_SETTINGS_MODULE=openquake.server.settings
           EOF

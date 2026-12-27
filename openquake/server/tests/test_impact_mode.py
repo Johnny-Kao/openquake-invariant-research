@@ -22,8 +22,10 @@ import os
 import sys
 import json
 import subprocess
+import shutil
 import tempfile
 from types import SimpleNamespace
+import h5py
 import numpy
 import pandas
 import pytest
@@ -39,8 +41,11 @@ from openquake.baselib.general import gettemp
 from openquake.commonlib.auth import API_KEY
 from openquake.commonlib import logs, datastore
 from openquake.commonlib.readinput import loadnpz
+from openquake.commonlib.oqvalidation import OqParam
 from openquake.server.views import format_oqparam, _impact_base_url
-from openquake.server.services import _impact_urls
+from openquake.server.services import (
+    _impact_urls, sign_usgs_file, unsign_usgs_file)
+from openquake.server.internal_api import ApiError
 from openquake.server.tests.views_test import (
     get_or_create_user, start_webui, stop_webui)
 
@@ -121,7 +126,9 @@ class ImpactModeTestCase(django.test.TransactionTestCase):
         url = f'{prefix}%s' % path
         resp = cls.c.get(url, data, HTTP_HOST='testserver')
         if not resp.status_code == expected_status_code:
-            if resp.streaming:
+            # the client may be the Django test client or WebuiClient,
+            # whose requests responses have no streaming attribute
+            if getattr(resp, 'streaming', False):
                 content = b"".join(resp.streaming_content)
             else:
                 content = resp.content
@@ -288,7 +295,11 @@ class ImpactModeTestCase(django.test.TransactionTestCase):
         # Check that the Django views to visualize simplified and advanced
         # outputs pages do not raise any exceptions
         self.get(f'/engine/{job_id}/outputs', prefix='')
-        self.get(f'/engine/{job_id}/outputs_impact', prefix='')
+        page = self.get(f'/engine/{job_id}/outputs_impact', prefix='')
+        # the page tells when the country reports were not requested
+        not_requested = b'Country impact reports were not requested'
+        self.assertEqual(not_requested in self.get_response_content(page),
+                         'make_impact_reports' not in data)
         # NOTE: the get_json utility decodes the json and returns a dict
         ret = self.get_json('%s/impact' % job_id)
         self.assertEqual(list(ret), ['loss_type_descriptions', 'impact'])
@@ -296,11 +307,21 @@ class ImpactModeTestCase(django.test.TransactionTestCase):
         self.assertEqual(list(ret), ['column_descriptions', 'exposure_by_mmi'])
         ret = self.get('%s/download_aggrisk' % job_id)
         ret = self.get('%s/extract_html_table/aggrisk_tags' % job_id)
+        # the definitions of the summary table explain the damage states
+        ret = self.get('%s/extract_html_table/aggrisk_tags' % job_id,
+                       summarize=1)
+        content = self.get_response_content(ret).decode('utf8')
+        self.assertIn('<strong>Damage states:</strong>', content)
+        self.assertIn('<strong>Complete:</strong> Heavy structural', content)
         ret = self.get('%s/extract_html_table/mmi_tags' % job_id)
         for secondary_peril in ['liquefaction', 'landslide']:
             ret = self.get(
                 '%s/extract_html_table/exposure_by_lse?secondary_peril=%s'
                 % (job_id, secondary_peril))
+            ret = self.get_json('%s/exposure_by_lse' % job_id,
+                                secondary_peril=secondary_peril)
+            self.assertEqual(list(ret),
+                             ['column_descriptions', 'exposure_by_lse'])
         ret = self.get('%s/extract/losses_by_asset' % job_id)
         content = self.get_response_content(ret)
         losses_by_asset_mean = numpy.load(BytesIO(content))['rlz-000']
@@ -348,7 +369,21 @@ class ImpactModeTestCase(django.test.TransactionTestCase):
             self.assertEqual(
                 set(impact_resources),
                 {'avg_gmf_plots', 'assets', 'aggrisk', 'aggrisk_tags',
-                 'exposure_by_mmi', 'exposure_by_lse', 'country_reports'})
+                 'exposure_by_mmi', 'exposure_by_lse', 'country_reports',
+                 'country_report_status'})
+            # there is an outcome for each country considered, and the
+            # generated reports are the ones stored in the datastore
+            statuses = impact_resources['country_report_status']
+            generated = [st['iso3'] for st in statuses
+                         if st['status'] == 'generated']
+            self.assertEqual(set(generated), set(impact_iso3_list))
+            for st in statuses:
+                self.assertEqual(set(st), {'iso3', 'status', 'reason'})
+                self.assertIn(st['status'],
+                              ('generated', 'skipped', 'failed'))
+            # the outcomes are listed in the notification email too
+            self.assertIn('Country impact report generated for: '
+                          + ', '.join(generated), email_content)
             self.assertIsInstance(impact_resources['avg_gmf_plots'], dict)
             for imt, url in impact_resources['avg_gmf_plots'].items():
                 self.assertIn(f'avg_gmf-{imt}.png', url)
@@ -493,6 +528,16 @@ class ImpactModeTestCase(django.test.TransactionTestCase):
         ret = self.get(f'/v1/calc/{job_id}/job_zip', prefix='',
                        expected_status_code=403)
 
+        # ...unless they are superusers, who can download them and see the
+        # model provenance whatever their level
+        self.user.is_superuser = True
+        self.user.save()
+        ret = self.get(f'/v1/calc/{job_id}/datastore', prefix='')
+        ret = self.get(f'/v1/calc/{job_id}/job_zip', prefix='')
+        ret = self.get(f'{job_id}/model_provenance')
+        self.user.is_superuser = False
+        self.user.save()
+
         ret = self.post('%s/remove' % job_id)
         if ret.status_code != 200:
             raise RuntimeError(
@@ -632,6 +677,100 @@ class ImpactModeTestCase(django.test.TransactionTestCase):
                     maximum_distance='100', make_impact_reports=True)
         self.impact_run_then_remove('impact_run_with_shakemap', data)
 
+    def test_exposure_by_lse_invalid_parameters(self):
+        # the parameters are validated before looking for the job, so a
+        # job that does not exist is enough
+        url = '999999999/exposure_by_lse'
+        self.get(url, expected_status_code=400, secondary_peril='flood')
+        self.get(url, expected_status_code=400,
+                 secondary_peril='landslide', discard_empty='maybe')
+        # true/false are accepted, like 1/0 (the job is not found)
+        for flag in ['true', 'false', '1', '0']:
+            self.get(url, expected_status_code=404,
+                     secondary_peril='landslide', discard_empty=flag)
+        # the HTML table checks secondary_peril too, before the job
+        url = '999999999/extract_html_table/exposure_by_lse'
+        self.get(url, expected_status_code=400)
+        self.get(url, expected_status_code=400, secondary_peril='flood')
+
+    def test_exposure_by_lse_missing_outputs(self):
+        # a secondary peril not in the calculation, or one without its
+        # exposure dataset, is a missing output (404); the other peril of
+        # each pair is configured, so that oqparam is read successfully
+        self.set_user_level_and_remove_groups(2)  # for the HTML table
+        datadir = tempfile.mkdtemp()
+        job_id = logs.dbcmd('create_job', datadir, 'scenario',
+                            'test_exposure_by_lse_missing_outputs',
+                            self.user.username)
+        fname = logs.dbcmd('get_job', job_id).ds_calc_dir + '.hdf5'
+        model = {'landslide': 'AllstadtEtAl2022Landslides',
+                 'liquefaction': 'AllstadtEtAl2022Liquefaction'}
+        try:
+            for peril, other in [('landslide', 'liquefaction'),
+                                 ('liquefaction', 'landslide')]:
+                oq = OqParam(calculation_mode='scenario',
+                             inputs={'job_ini': 'job.ini'},
+                             secondary_perils=model[peril])
+                with datastore.DataStore(fname, mode='w') as ds:
+                    ds['oqparam'] = oq
+                dataset = f'exposure_by_{peril}_lse'
+                for url in [f'{job_id}/exposure_by_lse',
+                            f'{job_id}/extract_html_table/exposure_by_lse']:
+                    resp = self.get(url, expected_status_code=404,
+                                    secondary_peril=other)
+                    self.assertIn(f'{model[other]}_LSE not in sec_imts',
+                                  resp.content.decode('utf8'))
+                    resp = self.get(url, expected_status_code=404,
+                                    secondary_peril=peril)
+                    self.assertIn(dataset, resp.content.decode('utf8'))
+                # with the dataset the output is there
+                with datastore.DataStore(fname, mode='r+') as ds:
+                    ds.create_df(dataset, pandas.DataFrame(
+                        {'ID_1': ['A', 'B'], 'number': [2, 0],
+                         'value-structural': [10., 0.]}))
+                resp = self.get(f'{job_id}/exposure_by_lse',
+                                secondary_peril=peril)
+                df = resp.json()['exposure_by_lse']
+                self.assertEqual(df['number'], {'0': 2})  # empty discarded
+                self.assertEqual(df['ID_1'], {'0': 'A'})  # not bytes
+                self.get(f'{job_id}/extract_html_table/exposure_by_lse',
+                         secondary_peril=peril)
+        finally:
+            logs.dbcmd('del_calc', job_id, self.user.username, True, True)
+            shutil.rmtree(datadir, ignore_errors=True)
+
+    def test_missing_or_unreadable_outputs(self):
+        # reading an output that the job does not have answers 404 and any
+        # other error answers 500; before, both answered 400
+        self.set_user_level_and_remove_groups(2)  # level 2 for job_zip
+        datadir = tempfile.mkdtemp()
+        job_id = logs.dbcmd('create_job', datadir, 'scenario_risk',
+                            'test_missing_or_unreadable_outputs',
+                            self.user.username)
+        fname = logs.dbcmd('get_job', job_id).ds_calc_dir + '.hdf5'
+        urls = [(f'{job_id}/impact', {}),
+                (f'{job_id}/exposure_by_mmi', {}),
+                (f'{job_id}/exposure_by_lse',
+                 {'secondary_peril': 'landslide'}),
+                (f'{job_id}/extract_html_table/aggrisk_tags', {}),
+                (f'{job_id}/job_zip', {})]
+        try:
+            # no datastore at all, then a datastore without the outputs
+            for content in [None, b'']:
+                if content is not None:
+                    with h5py.File(fname, 'w'):
+                        pass
+                for url, params in urls:
+                    self.get(url, expected_status_code=404, **params)
+            # a datastore that cannot be read
+            with open(fname, 'wb') as f:
+                f.write(b'not an HDF5 file')
+            for url, params in urls:
+                self.get(url, expected_status_code=500, **params)
+        finally:
+            logs.dbcmd('del_calc', job_id, self.user.username, True, True)
+            shutil.rmtree(datadir, ignore_errors=True)
+
     def test_level_1_maximum_distance_too_large(self):
         self.set_user_level_and_remove_groups(1)
         data = dict(usgs_id='us6000phrk', maximum_distance='501')
@@ -706,6 +845,29 @@ class ImpactModeTestCase(django.test.TransactionTestCase):
         self.assertIn('station_data_file', resp)
         self.assertIn('n_stations', resp)
         self.assertIsNone(resp['station_data_issue'])
+        # the server path is sent signed, not in clear
+        self.assertFalse(os.path.isabs(resp['station_data_file']))
+
+    def test_usgs_file_paths_are_signed(self):
+        path = '/tmp/rupture.json'
+        signed = sign_usgs_file(path)
+        self.assertNotEqual(signed, path)
+        self.assertEqual(unsign_usgs_file(signed, 'rupture_from_usgs'), path)
+        self.assertEqual(unsign_usgs_file('', 'rupture_from_usgs'), '')
+        self.assertEqual(unsign_usgs_file('None', 'rupture_from_usgs'), '')
+        tampered = signed[:-1] + ('B' if signed[-1] == 'A' else 'A')
+        for value in [path, tampered]:
+            with self.assertRaises(ApiError) as ctx:
+                unsign_usgs_file(value, 'rupture_from_usgs')
+            self.assertEqual(ctx.exception.status, 400)
+
+    def test_impact_run_rejects_unsigned_usgs_files(self):
+        # only the paths signed by the server are accepted
+        self.set_user_level_and_remove_groups(1)
+        for field in ['rupture_from_usgs', 'station_data_file_from_usgs']:
+            resp = self.post('impact_run', data={field: '/tmp/usgs_data.json'})
+            self.assertEqual(resp.status_code, 400)
+            self.assertEqual(resp.json()['invalid_inputs'], [field])
 
     def test_impact_get_rupture_data(self):
         self.set_user_level_and_remove_groups(2)

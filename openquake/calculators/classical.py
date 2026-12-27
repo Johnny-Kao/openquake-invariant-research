@@ -43,6 +43,7 @@ from openquake.hazardlib.rmap_maker import (
 from openquake.hazardlib.calc.filters import FilteredAway
 from openquake.hazardlib.calc import hazard_curve
 from openquake.hazardlib.calc import disagg
+from openquake.hazardlib.calc.mean_rates import to_probs
 from openquake.hazardlib.map_array import (
     RateMap, MapArray, rates_dt, check_hmaps, to_rates)
 from openquake.commonlib import calc
@@ -181,7 +182,7 @@ def read_groups_sitecol(dstore, grp_keys):
     """
     :returns: source groups associated to the keys and site collection
     """
-    with dstore:
+    with dstore.borrow():
         grp = [read_src_group(dstore, grp_id) for grp_id in grp_keys]
         sitecol = dstore['sitecol'].complete  # super-fast
     return grp, sitecol
@@ -200,7 +201,7 @@ def baseclassical(grp, tgetter, cmaker, remove_zeros, gids, dstore=None,
     if monitor:
         cmaker.init_monitoring(monitor)
     if dstore:
-        with dstore:
+        with dstore.borrow():
             sites = tgetter(dstore['sitecol'], cmaker.ilabel)
     else:
         sites = tgetter
@@ -595,16 +596,19 @@ def classical(grp_keys, tilegetter, cmaker, ts2gids, bset_values,
     # this is what repairs the stragglers when the initial split underestimates the
     # cost of a group. The split is not triggered by the tests, since they
     # have few sites; the reference test is classical/share_small in
-    # oq-risk-tests (split_time = 2)
+    # oq-risk-tests (split_time = 2). NB: as_rmap is passed explicitly,
+    # so that the monitor appended by the Starmap ends up in the monitor
+    # argument; otherwise the performance info of the subtasks (computing
+    # mean_std, get_poes, ...) would be lost
     if dt > 2 * oq.split_time:
         for blk in blks[1:]:
             yield (baseclassical, blk, tilegetter, cmaker, remove_zeros,
-                   gids, dstore)
+                   gids, dstore, as_rmap)
         yield baseclassical(
             blks[0], sites, cmaker, remove_zeros, gids, as_rmap=as_rmap)
     elif dt > oq.split_time:
         yield (baseclassical, sum(blks[:2], []), tilegetter, cmaker,
-               remove_zeros, gids, dstore)
+               remove_zeros, gids, dstore, as_rmap)
         rest = sum(blks[2:], [])
         if rest:
             yield baseclassical(
@@ -682,7 +686,8 @@ def postclassical(pgetter, hstats, individual_rlzs, amplifier, monitor):
         sidx = pgetter.sid2idx  # same positions as in pgetter.array
         for sid in sids:
             idx = sidx[sid]
-            pc = pgetter.get_hcurve(sid)  # rock hcurve, shape (L, R)
+            rates = pgetter.get_rates(sid)  # rock rates, shape (L, R)
+            pc = to_probs(rates)
             if amplifier:
                 # rock -> soil; with amp-LT each column uses its branch AF
                 pc = amplifier.amplify(ampcode[sid], pc)
@@ -699,8 +704,13 @@ def postclassical(pgetter, hstats, individual_rlzs, amplifier, monitor):
                 else:
                     wget = pgetter.wgets[0]
                 for s, (statname, stat) in enumerate(hstats.items()):
-                    sc = getters.build_stat_curve(
-                        pc, imtls, stat, wget, pgetter.use_rates)
+                    if pgetter.use_rates and not amplifier:
+                        sc = getters.build_stat_curve_from_rates(
+                            rates, imtls, stat, wget)
+                    else:
+                        # Amplification operates in probability space.
+                        sc = getters.build_stat_curve(
+                            pc, imtls, stat, wget, pgetter.use_rates)
                     arr = sc.reshape(M, L1)
                     pmap_by_kind['hcurves-stats'][s].array[idx] = arr
 

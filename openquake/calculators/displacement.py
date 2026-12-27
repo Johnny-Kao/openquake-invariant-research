@@ -27,9 +27,12 @@ rates come from the FDHA kernel
 tree is the ``extra_lt`` of the full logic tree, so the realizations are
 ``R = sm_rlzs * 1 * pfd_paths``.
 
-As in the classical calculator the rates are stored sparsely in the
-``_rates`` table (``sid, lid, gid, rate``) and the hazard curves are
-recomputed from them with
+As in the classical calculator the rates over the investigation time
+(annual rate times ``investigation_time``) are stored sparsely in the
+``_rates`` table (``sid, lid, gid, rate``), so that the hazard curves are
+probabilities of exceedance in the investigation time and the hazard maps
+refer to the ``poes`` in that time; ``mean_rates_by_src`` keeps the annual
+rates.  The hazard curves are recomputed from the table with
 :class:`openquake.calculators.getters.MapGetter`; here the ``gid`` is the
 full realization ordinal (``trt_rlzs = [[r] for r in range(R)]``), since
 the varying dimension is the extra (PFD) realization, not a GSIM one.
@@ -45,7 +48,10 @@ from openquake.baselib import parallel, hdf5
 from openquake.baselib.general import humansize, block_splitter
 from openquake.hazardlib import valid, source_reader
 from openquake.hazardlib.calc.displacement import (
-    calc_rates, DEFAULT_RED_CFG)
+    calc_rates, get_lower_depth, explicit_ruptures, DEFAULT_RED_CFG,
+    FLOATING_CODES, SurfaceRuptures)
+from openquake.hazardlib.calc.mean_rates import to_probs
+from openquake.hazardlib.codes import NON_PARAMETRIC
 from openquake.hazardlib.map_array import (
     MapArray, compute_hazard_maps, rates_dt)
 from openquake.hazardlib.pfd_lt import (
@@ -55,7 +61,8 @@ from openquake.pfd.registry import get_available
 from openquake.pfd.visini import VisiniSecondaryCalculator
 from openquake.calculators import base
 from openquake.calculators.classical import _store
-from openquake.calculators.getters import MapGetter, build_stat_curve, slice_dt
+from openquake.calculators.getters import (
+    MapGetter, build_stat_curve_from_rates, slice_dt)
 
 F32 = numpy.float32
 F64 = numpy.float64
@@ -142,6 +149,34 @@ def pfd_methods(pfd_lt):
     return methods
 
 
+def pinned_geometry(pfd_lt):
+    """
+    :param pfd_lt: a :class:`~openquake.hazardlib.pfd_lt.PFDLogicTree`
+    :returns: a list of triples ``(branch_id, class_name, params)`` for the
+        primary surface-rupture branches that pin a parameter describing
+        the geometry of the fault (the dip or the seismogenic depth of
+        Mammarella et al. 2024), which otherwise comes from each source
+    """
+    out = []
+    available = get_available('primary_surf_rup')
+    for branchset in pfd_lt.branchsets:
+        slot = PFD_SLOTS_BY_UTYPE.get(branchset.uncertainty_type)
+        if slot != 'primary_surf_rup':
+            continue
+        for branch in branchset.branches:
+            if not isinstance(branch.value, tuple):
+                continue  # dummy/pseudo branch
+            class_name, params = branch.value
+            cls = available.get(class_name)
+            if cls is None:
+                continue
+            pinned = PFDModelAdapter(
+                cls(**params), params).pinned_geometry_params()
+            if pinned:
+                out.append((branch.branch_id, class_name, pinned))
+    return out
+
+
 def set_pfd_methods(cmakers, methods):
     """
     Attach the multi-fault reference-line union to the cmakers and add the
@@ -159,6 +194,59 @@ def set_pfd_methods(cmakers, methods):
             cmaker.defaultdict[name] = F64(0.)
 
 
+def _mags(mags):
+    # compact magnitude list for the log, i.e. "5.05, 5.15, ... (12 values)"
+    mags = sorted(mags)
+    if len(mags) > 4:
+        return '%s, %s, ..., %s (%d values)' % (
+            mags[0], mags[1], mags[-1], len(mags))
+    return ', '.join(map(str, mags))
+
+
+def _surface_ctxs(src, cmaker, sitecol, tolerance):
+    # the contexts of the ruptures of the source at the surface, with the
+    # declared lower seismogenic depth as zbot
+    if src.code in FLOATING_CODES:
+        # the down-dip float gives the geometry, not a probability:
+        # the surface positions carry the whole rate of their magnitude
+        # and P(SR | m) comes from the primary surface-rupture model only
+        surf = SurfaceRuptures(src, tolerance)
+        ctxs = list(cmaker.get_ctxs(surf, sitecol))
+        if surf.blind:
+            logging.warning(
+                'Source %s: the ruptures of magnitude %s have positions '
+                'along strike where no top edge is within '
+                'surface_rupture_depth_tolerance_km=%s of the surface; '
+                'there they are treated as blind and give no '
+                'displacement hazard (annual rate %.3e discarded)',
+                src.source_id, _mags(surf.blind), tolerance,
+                sum(surf.blind.values()))
+        # a collapsed rupture stands for all the down-dip positions,
+        # so its bottom is the bottom of the source
+        groups = [(surf.lower_depth, ctxs)]
+    else:
+        # the ruptures are given one by one (no float): a rupture with a
+        # buried top edge is a blind rupture by construction. The declared
+        # depth is the one of the characteristic fault, if any, or the one
+        # of each explicit rupture of a non-parametric source
+        parts = (explicit_ruptures(src) if src.code == NON_PARAMETRIC
+                 else [(get_lower_depth(src), src)])
+        groups = []
+        for depth, rups in parts:
+            groups.append((depth, [
+                ctx for ctx in cmaker.get_ctxs(rups, sitecol)
+                if float(numpy.asarray(ctx.ztor).flat[0]) <= tolerance]))
+    out = []
+    for depth, ctxs in groups:
+        if depth is not None:
+            # the seismogenic depth seen by the surface-rupture models is
+            # the declared one, not the bottom of the rupture mesh
+            for ctx in ctxs:
+                ctx.zbot[:] = depth
+        out.extend(ctxs)
+    return out
+
+
 def displacement(srcs, cmaker, sitecol, pfd_lt, rlzs, monitor):
     """
     Compute the displacement rates of a block of sources for the active
@@ -173,6 +261,7 @@ def displacement(srcs, cmaker, sitecol, pfd_lt, rlzs, monitor):
     """
     cmaker.init_monitoring(monitor)
     oq = cmaker.oq
+    itime = oq.investigation_time
     N = len(sitecol)
     imts = list(cmaker.imtls)
     imls = [cmaker.imtls[imt] for imt in imts]
@@ -190,10 +279,7 @@ def displacement(srcs, cmaker, sitecol, pfd_lt, rlzs, monitor):
         t0 = time.time()
         basename = valid.basename(src)
         style = style_from_rake(getattr(src, 'rake', 0.0))
-        # a rupture contributes only if its top edge reaches the surface
-        # (surface_rupture_depth_tolerance_km), like oq-pfdha
-        ctxs = [ctx for ctx in cmaker.get_ctxs(src, sitecol)
-                if float(numpy.asarray(ctx.ztor).flat[0]) <= tolerance]
+        ctxs = _surface_ctxs(src, cmaker, sitecol, tolerance)
         if ctxs:
             src_rate = src_rates.setdefault(
                 basename, numpy.zeros((N, M, L1), F64))
@@ -206,7 +292,11 @@ def displacement(srcs, cmaker, sitecol, pfd_lt, rlzs, monitor):
                     rate, _principal, _distributed = calc_rates(
                         ctxs, N, adapters, levels, oq.r_threshold_km,
                         r_sigma, DEFAULT_RED_CFG)
-                    rmap.array[:, m*L1:(m+1)*L1, k] += rate
+                    # as in the classical calculator the _rates table
+                    # holds the rates over the investigation time, so
+                    # that the curves are probabilities of exceedance
+                    # in that time; mean_rates_by_src stays annual
+                    rmap.array[:, m*L1:(m+1)*L1, k] += rate * itime
                     src_rate[:, m, :] += rlz.weight[-1] * rate
         source_data['src_id'].append(basename)
         source_data['grp_id'].append(src.grp_id)
@@ -253,6 +343,12 @@ class DisplacementCalculator(base.HazardCalculator):
         cmakers = self.csm.get_cmakers()
         # only the reference-line methods the PFD models actually declare
         set_pfd_methods(cmakers, pfd_methods(pfd_lt))
+        for branch_id, class_name, pinned in pinned_geometry(pfd_lt):
+            logging.warning(
+                'PFD branch %s sets %s for %s on matching sources. '
+                'Omit a parameter to use the corresponding source value.',
+                branch_id, ', '.join('%s=%s' % kv for kv in pinned.items()),
+                class_name)
         # the sparse table from which the curves are recomputed
         self.datastore.create_df(
             '_rates', [(n, rates_dt[n]) for n in rates_dt.names], GZIP)
@@ -324,8 +420,9 @@ class DisplacementCalculator(base.HazardCalculator):
             if P:
                 hmaps_stats = numpy.zeros((N, S, M, P), F32)
         for idx, sid in enumerate(sids):
-            hcurve = getter.get_hcurve(sid)  # shape (L, R), probabilities
+            rates = getter.get_rates(sid)  # shape (L, R), integrated rates
             if store_rlzs:
+                hcurve = to_probs(rates)
                 for r in range(R):
                     hcurves_rlzs[idx, r] = hcurve[:, r].reshape(M, L1)
                     if P:
@@ -335,8 +432,8 @@ class DisplacementCalculator(base.HazardCalculator):
                                 hcurve[slc, r].reshape(1, L1),
                                 oq.imtls[imt], oq.poes)
             for s, stat in enumerate(hstats.values()):
-                arr = build_stat_curve(
-                    hcurve, oq.imtls, stat, wget, use_rates=True)
+                arr = build_stat_curve_from_rates(
+                    rates, oq.imtls, stat, wget)
                 hcurves_stats[idx, s] = arr.reshape(M, L1)
                 if P:
                     for m, imt in enumerate(imts):

@@ -25,6 +25,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.conf import settings
+from django.core import signing
 from django.core.mail import EmailMessage
 from django.core.mail.backends.filebased import (
     EmailBackend as FileEmailBackend)
@@ -45,6 +46,8 @@ from openquake.hazardlib import valid
 from openquake.hazardlib.shakemap.validate import (
     IMPACT_APPROACHES, IMPACT_IMTS, impact_validate)
 from openquake.calculators.postproc.plots import plot_shakemap, plot_rupture
+from openquake.calculators.postrisk.impact_report_status import (
+    read_report_status, complete_reports)
 from openquake.server.internal_api import (
     ApiError, _pairs, _split, _uri_builder, json_response)
 from openquake.server.papers import base as papers
@@ -143,8 +146,17 @@ def store(request_files, ini, calc_id):
 
     :returns: full path of the ini file
     """
-    calc_dir = parallel.calc_dir(calc_id)
-    input_files = request_files.getlist('archive')
+    return store_in(request_files, 'archive', ini, parallel.calc_dir(calc_id))
+
+
+def store_in(request_files, field, ini, dirname):
+    """
+    Store the files uploaded in the given field (unzipping the .zip archive,
+    if any) in dirname and select the job file by looking at the extension.
+
+    :returns: full path of the ini file
+    """
+    input_files = request_files.getlist(field)
     named_files = [
         (input_file, getattr(input_file, 'name', None) or
          getattr(input_file, 'filename', ''))
@@ -153,18 +165,18 @@ def store(request_files, ini, calc_id):
         (input_file for input_file, name in named_files
          if name.endswith('.zip')), None)
     if zip_file is None:
-        # move each file to calc_dir using the upload file names
+        # move each file to dirname using the upload file names
         inifiles = []
         for input_file, name in named_files:
             # input_file is a Django UploadedFile, whose .file is a file object
-            new_path = os.path.join(calc_dir, name)
+            new_path = os.path.join(dirname, name)
             with open(new_path, 'wb') as target:
                 shutil.copyfileobj(input_file.file, target)
             if name.endswith(ini):
                 inifiles.append(new_path)
-    else:  # extract the files from the archive into calc_dir
+    else:  # extract the files from the archive into dirname
         source = getattr(zip_file, 'file', zip_file)
-        inifiles = readinput.extract_from_zip(source, ini, calc_dir)
+        inifiles = readinput.extract_from_zip(source, ini, dirname)
     if not inifiles:
         raise NotFound('There are no %s files in the archive' % ini)
     return inifiles[0]
@@ -190,10 +202,14 @@ def submit_job(request_files, ini, username, hc_id, notify_to=None):
     try:
         job_ini = (store(request_files, ini, job.calc_id)
                    if request_files else ini)
+        # the input files of an upload must be among the uploaded files
+        allowed_dir = (parallel.calc_dir(job.calc_id)
+                       if request_files else None)
         job.oqparam = oq = readinput.get_oqparam(
             job_ini, kw={'hazard_calculation_id': hc_id,
                          'export_dir': (config.directory.custom_tmp or
-                                        tempfile.gettempdir())})
+                                        tempfile.gettempdir())},
+            allowed_dir=allowed_dir)
         logs.dbcmd('update_job', job.calc_id, dict(
             calculation_mode=oq.calculation_mode, description=oq.description,
             hazard_calculation_id=hc_id))
@@ -405,8 +421,8 @@ def get_impact_resource_data(dstore):
         'exposure_by_lse': {
             peril: f'exposure_by_{peril}_lse' in dstore
             for peril in ('liquefaction', 'landslide')},
-        'country_reports': (list(dstore['impact'])
-                            if 'impact' in dstore else []),
+        'country_reports': complete_reports(dstore),
+        'country_report_status': read_report_status(dstore),
     }
 
 
@@ -455,10 +471,13 @@ def get_uploaded_file_path(files, filename):
         return gettemp(content, suffix=suffix)
 
 
-def validate_job(job_file):
-    """Validate a calculation input and return its JSON-compatible result."""
+def validate_job(job_file, allowed_dir=None):
+    """
+    Validate a calculation input and return its JSON-compatible result.
+    If `allowed_dir` is given, the input files must be inside it.
+    """
     try:
-        oq = readinput.get_oqparam(job_file)
+        oq = readinput.get_oqparam(job_file, allowed_dir=allowed_dir)
         with patch.dict(os.environ, {'OQ_CHECK_INPUT': '1'}):
             base.calculators(oq, calc_id=None).run()
     except Exception as exc:
@@ -470,9 +489,16 @@ def validate_upload(form, field, missing_message):
     """Validate the calculation file stored under the given field."""
     fields, files = _split(form)
     if field in files:
-        path = get_uploaded_file_path(files, field)
-    else:
-        path = fields.get(field)
+        # store the upload in a new directory, which must contain all the
+        # input files, and remove it after the validation
+        with tempfile.TemporaryDirectory(
+                dir=config.directory.custom_tmp or None) as tmpdir:
+            try:
+                path = store_in(files, field, '.ini', tmpdir)
+            except NotFound as exc:
+                return dict(error_msg=str(exc), error_line=None, valid=False)
+            return validate_job(path, tmpdir)
+    path = fields.get(field)
     if not path:
         raise ApiError(400, missing_message)
     return validate_job(path)
@@ -537,6 +563,18 @@ def calc_abort(calc_id):
 
 def calc_remove(calc_id, username):
     """Remove a calculation on behalf of its owner."""
+    job = logs.dbcmd('get_job', calc_id)
+    if job is None:
+        raise ApiError(404, content={'error': 'Job %d not found' % calc_id})
+    if job.user_name != username:
+        # the owner is not named, since the user may not see the job
+        raise ApiError(403, content={
+            'error': 'Job %d can be removed only by its owner' % calc_id})
+    if job.status in ('submitted', 'executing'):
+        # a running job would keep writing its files, and once removed from
+        # the list it could not be aborted from the WebUI anymore
+        return {'error': 'Job %s is running: abort it before removing it'
+                % job.id}
     message = logs.dbcmd('del_calc', calc_id, username)
     if 'success' in message or 'error' in message:
         return message
@@ -587,6 +625,48 @@ def _user(form):
     return SimpleNamespace(level=level, testdir=None)
 
 
+# The IMPACT form sends to the browser the server paths of the files
+# downloaded from the USGS (rupture and station data), and the browser sends
+# them back when the calculation is launched. Like any value coming from the
+# client, they can be changed before being sent (e.g. with the developer
+# tools of the browser or with a script using the API), and the server would
+# then read any file chosen by the user, with the permissions of the WebUI:
+# for instance a huge file, exhausting the memory of the server. The paths
+# are signed with the SECRET_KEY, so that only the paths produced by this
+# server are accepted.
+USGS_FILE_SALT = 'openquake.server.services.usgs_file'
+USGS_FILE_MAX_AGE = 24 * 3600  # seconds
+
+
+def sign_usgs_file(path):
+    """
+    Sign the server path of a file downloaded from the USGS, before sending
+    it to the client. Empty paths are returned unchanged.
+    """
+    if not path:
+        return path
+    return signing.dumps(str(path), salt=USGS_FILE_SALT)
+
+
+def unsign_usgs_file(value, field):
+    """
+    Return the path signed by :func:`sign_usgs_file`, or '' if the client
+    sent no file. Raise an :class:`ApiError` if the value was not signed by
+    this server or if it is too old.
+    """
+    if not value or value == 'None':
+        return ''
+    try:
+        return signing.loads(
+            value, salt=USGS_FILE_SALT, max_age=USGS_FILE_MAX_AGE)
+    except signing.BadSignature as exc:
+        raise ApiError(400, content={
+            'status': 'failed',
+            'error_msg': ('The data retrieved from the USGS are invalid or'
+                          ' expired: please retrieve them again'),
+            'invalid_inputs': [field]}) from exc
+
+
 def _station(files, post):
     """Return the station data path and its source, if any."""
     station_path = get_uploaded_file_path(files, 'station_data_file')
@@ -622,11 +702,13 @@ def impact_run(form):
     user = _user(form)
     post = {key: value for key, value in fields.items()
             if key not in ('user_level', 'username', 'email', 'base_url')}
+    # the paths of the files downloaded from the USGS come back signed
+    for field in ('rupture_from_usgs', 'station_data_file_from_usgs'):
+        if field in post:
+            post[field] = unsign_usgs_file(post[field], field)
     rupture_path = get_uploaded_file_path(files, 'rupture_file')
     if not rupture_path:
         rupture_path = post.get('rupture_from_usgs') or ''
-    if rupture_path == 'None':
-        rupture_path = ''
     station_path, station_source = _station(files, post)
     _rup, _rupdic, params, err = impact_validate(
         post, user, rupture_path, station_path)
@@ -655,14 +737,31 @@ def impact_get_rupture_data(form):
     rupture_path = get_uploaded_file_path(files, 'rupture_file')
     response_data, status = get_impact_rupture_data(
         post, user, rupture_path)
+    if status == 200:
+        # the browser sends the path back when launching the calculation;
+        # the path of the uploaded rupture is not needed by the browser
+        response_data['rupture_file'] = sign_usgs_file(
+            response_data.get('rupture_file'))
+        response_data.pop('rupture_from_usgs', None)
     return json_response(response_data, status)
 
 
 def calc_list_count(params, valid_users, acl_on):
     """Count the calculations matching the filters of the list view."""
     params = dict(params, count_only='1')
-    return logs.dbcmd(
-        'get_calcs', params, valid_users, valid.boolean(acl_on or '1'))
+    try:
+        return logs.dbcmd(
+            'get_calcs', params, valid_users, valid.boolean(acl_on or '1'))
+    except ValueError as exc:  # a malformed filter, like limit=abc
+        raise ApiError(400, str(exc)) from exc
+
+
+def calc_filter_values(valid_users, acl_on):
+    """
+    Return the distinct calculation_mode and status values of the
+    calculations visible to the given users.
+    """
+    return logs.dbcmd('get_distinct_filter_values', valid_users, acl_on)
 
 
 def calc_log(calc_id, start, stop):
@@ -696,6 +795,20 @@ def calc_result(result_id, export_type=None):
     response['Content-Disposition'] = (
         'attachment; filename=%s' % exportname)
     return response
+
+
+def _check_aelo_site_vs30(asce_version, site_class, vs30):
+    # Check the Vs30 against a site class defined for this ASCE version.
+    valid_vs30 = oqvalidation.SITE_CLASSES[asce_version][site_class]['vs30']
+    if isinstance(valid_vs30, list):
+        expected_vs30 = ' '.join(str(float(value)) for value in valid_vs30)
+    else:
+        expected_vs30 = str(float(valid_vs30))
+    if vs30 != expected_vs30:
+        # NOTE: this should never happen when using the web form, but it
+        # could happen calling the 'aelo_run' API endpoint programmatically
+        raise ValueError(f'For site class {site_class} the expected Vs30 is'
+                         f' {expected_vs30} instead of {vs30}')
 
 
 def aelo_validate(request):
@@ -733,6 +846,12 @@ def aelo_validate(request):
     try:
         site_class = request.POST.get('site_class')
         oqvalidation.OqParam.site_class.validator(site_class)
+        # A valid site class may not exist for the chosen ASCE version.
+        if ('asce_version' not in invalid_inputs and
+                site_class not in (None, 'custom') and
+                site_class not in oqvalidation.SITE_CLASSES[asce_version]):
+            raise ValueError(
+                f'{site_class} is not a site class of {asce_version}')
     except Exception as exc:
         validation_errs[AELO_FORM_LABELS['site_class']] = str(exc)
         invalid_inputs.append('site_class')
@@ -748,19 +867,15 @@ def aelo_validate(request):
     except Exception as exc:
         validation_errs[AELO_FORM_LABELS['vs30']] = str(exc)
         invalid_inputs.append('vs30')
-    if site_class is not None and site_class != 'custom':
-        valid_vs30 = oqvalidation.SITE_CLASSES[
-            asce_version][site_class]['vs30']
-        if isinstance(valid_vs30, list):
-            expected_vs30 = ' '.join(str(float(value)) for value in valid_vs30)
-        else:
-            expected_vs30 = str(float(valid_vs30))
-        if vs30 != expected_vs30:
-            # NOTE: this should never happen when using the web form, but it
-            # could happen calling the 'aelo_run' API endpoint programmatically
-            err_msg = (f'For site class {site_class} the expected Vs30 is'
-                       f' {expected_vs30} instead of {vs30}')
-            validation_errs[AELO_FORM_LABELS['vs30']] = err_msg
+    # Compare the Vs30 with the site class only if the ASCE version,
+    # the site class and the Vs30 are valid.
+    if (site_class not in (None, 'custom') and
+            not {'asce_version', 'site_class', 'vs30'}.intersection(
+                invalid_inputs)):
+        try:
+            _check_aelo_site_vs30(asce_version, site_class, vs30)
+        except ValueError as exc:
+            validation_errs[AELO_FORM_LABELS['vs30']] = str(exc)
             invalid_inputs.append('vs30')
     if validation_errs:
         err_msg = 'Invalid input value'

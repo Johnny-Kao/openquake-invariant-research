@@ -34,9 +34,10 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from urllib.parse import unquote_plus, urlencode, urlparse, urlunparse
 from xml.parsers.expat import ExpatError
+from django.core.exceptions import PermissionDenied
 from django.http import (
     HttpResponse, HttpResponseNotFound, HttpResponseBadRequest,
-    HttpResponseForbidden, JsonResponse)
+    HttpResponseForbidden, JsonResponse, Http404)
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 from django.shortcuts import render
@@ -60,12 +61,15 @@ from openquake.calculators import base, views
 from openquake.calculators.export import (
     export, AGGRISK_FIELD_DESCRIPTION, AGGRISK_FIELD_EXPLANATION,
     EXPOSED_VALUE_EXPLANATION, REPORTED_VALUE_EXPLANATION,
-    EXPOSURE_FIELD_DESCRIPTION)
+    DAMAGE_STATE_EXPLANATION, EXPOSURE_FIELD_DESCRIPTION)
 from openquake.calculators.export.risk import export_job_archive
 from openquake.calculators.extract import extract as _extract
 from openquake.risklib.scientific import TIME_EVENTS, TIME_LOSSES
 from openquake.calculators.postproc.compute_rtgm import notification_dtype
 from openquake.calculators.postproc.plots import plot_shakemap, plot_rupture
+from openquake.calculators.postrisk.impact_report_status import (
+    SKIPPED, FAILED, read_report_status, relevant_report_status,
+    format_report_status, complete_reports)
 from openquake.engine import __version__ as oqversion
 from openquake.engine import engine
 from openquake.engine.aelo import (
@@ -167,13 +171,36 @@ def cross_domain_ajax(func):
     def wrap(request, *args, **kwargs):
         # Firefox sends 'OPTIONS' request for cross-domain javascript call.
         if not request.method == "OPTIONS":
-            response = func(request, *args, **kwargs)
+            # the errors raised by get_job_for_view become plain
+            # responses, so that they get the access headers too
+            try:
+                response = func(request, *args, **kwargs)
+            except Http404:
+                response = HttpResponseNotFound()
+            except PermissionDenied:
+                response = HttpResponseForbidden()
         else:
             response = HttpResponse()
         for k, v in list(ACCESS_HEADERS.items()):
             response[k] = v
         return response
     return wrap
+
+
+def get_job_for_view(request, calc_id):
+    """
+    :param request: `django.http.HttpRequest` object
+    :param calc_id: the ID of a calculation
+    :returns: the job, if the user is allowed to see it
+    :raises: Http404 if the job does not exist, PermissionDenied if
+             the user is not allowed to see it
+    """
+    job = logs.dbcmd('get_job', int(calc_id))
+    if job is None:
+        raise Http404
+    if not utils.user_has_permission(request, job.user_name, job.status):
+        raise PermissionDenied
+    return job
 
 
 def _get_base_url(request):
@@ -499,11 +526,7 @@ def download_png(request, calc_id, what):
     """
     Get a PNG image with the relevant name, if available
     """
-    job = logs.dbcmd('get_job', int(calc_id))
-    if job is None:
-        return HttpResponseNotFound()
-    if not utils.user_has_permission(request, job.user_name, job.status):
-        return HttpResponseForbidden()
+    job = get_job_for_view(request, calc_id)
     try:
         from PIL import Image
         response = HttpResponse(content_type="image/png")
@@ -555,10 +578,13 @@ def calc_list(request, id=None):
     # request.GET is <QueryDict: {'is_running': ['true']}>
     base_url = _get_base_url(request)
     # always filter calculation list unless user is a superuser
-    calc_data = logs.dbcmd(
-        'get_calcs', dict(request.GET.items()),
-        utils.get_valid_users(request),
-        not utils.is_superuser(request), id)
+    try:
+        calc_data = logs.dbcmd(
+            'get_calcs', dict(request.GET.items()),
+            utils.get_valid_users(request),
+            not utils.is_superuser(request), id)
+    except ValueError as exc:  # a malformed filter, like limit=abc
+        return HttpResponseBadRequest(str(exc))
     response_data = []
     username = utils.get_username(request)
     superuser = utils.is_superuser(request)
@@ -618,14 +644,17 @@ def calc_abort(request, calc_id):
     """Abort a running calculation after checking its ownership."""
     job = logs.dbcmd('get_job', calc_id)
     if job is None:
-        return JsonResponse({'error': 'Unknown job %s' % calc_id})
-    if job.status not in ('submitted', 'executing'):
-        return JsonResponse({'error': 'Job %s is not running' % job.id})
+        return JsonResponse({'error': 'Unknown job %s' % calc_id},
+                            status=404)
+    # the permission is checked first, so that the status of the jobs of
+    # other users is not disclosed
     if (job.user_name not in utils.get_valid_users(request) and
             not utils.is_superuser(request)):
         message = {'error': ('User %s has no permission to abort job %s' %
                              (request.user, job.id))}
         return JsonResponse(message, status=403)
+    if job.status not in ('submitted', 'executing'):
+        return JsonResponse({'error': 'Job %s is not running' % job.id})
     return internal_api.run(services.calc_abort, int(calc_id))
 
 
@@ -689,6 +718,12 @@ def check_db_response(resp):
     else:
         return JsonResponse({'error': f'Unexpected response: {resp}'},
                             status=500)
+
+
+def _get_tag_user_level(request):
+    # managing tags requires level 2, but superusers can manage them
+    # whatever their level
+    return 2 if utils.is_superuser(request) else get_user_level(request)
 
 
 def create_tag(user_level, tag_name):
@@ -799,6 +834,7 @@ def calc_log(request, calc_id, start, stop):
     """
     Get a slice of the calculation log as a JSON list of rows.
     """
+    get_job_for_view(request, calc_id)
     return internal_api.run(
         services.calc_log, int(calc_id), int(start or 0),
         int(stop or 0))
@@ -810,6 +846,7 @@ def calc_log_size(request, calc_id):
     """
     Get the current number of lines in the log.
     """
+    get_job_for_view(request, calc_id)
     return internal_api.run(services.calc_log_size, int(calc_id))
 
 
@@ -826,6 +863,23 @@ def check_callback(request):
     job_complete_callback_state['data'].update(payload)
     job_complete_callback_state['event'].set()
     return JsonResponse(payload)
+
+
+def _check_hazard_job(request, hazard_job_id):
+    # a calculation can reuse the results of a hazard calculation only if
+    # the user is allowed to see it; return an error response for an
+    # invalid id, raise Http404 or PermissionDenied (see
+    # get_job_for_view) for a missing or not visible job
+    if not hazard_job_id:
+        return None
+    try:
+        hc_id = int(hazard_job_id)
+    except ValueError:
+        hc_id = 0
+    if hc_id <= 0:
+        return HttpResponseBadRequest('Invalid hazard_job_id')
+    get_job_for_view(request, hc_id)
+    return None
 
 
 @csrf_exempt
@@ -859,6 +913,9 @@ def calc_run(request):
     """
     job_ini = request.POST.get('job_ini')
     hazard_job_id = request.POST.get('hazard_job_id')
+    error = _check_hazard_job(request, hazard_job_id)
+    if error:
+        return error
     if hazard_job_id:  # "continue" button, tested in the QGIS plugin
         ini = job_ini if job_ini else "risk.ini"
     else:
@@ -902,6 +959,9 @@ def calc_run_ini(request):
     """
     ini = request.POST['job_ini']
     hazard_job_id = request.POST.get('hazard_job_id')
+    error = _check_hazard_job(request, hazard_job_id)
+    if error:
+        return error
     username = utils.get_username(request)
     if utils.is_superuser(request):
         username = request.POST.get('job_owner') or username
@@ -992,9 +1052,10 @@ def impact_get_stations_from_usgs(request):
     station_data_issue = None
     if err:
         station_data_issue = err['error_msg']
-    response_data = dict(station_data_file=station_data_file,
-                         n_stations=n_stations,
-                         station_data_issue=station_data_issue)
+    # the browser sends the signed path back when launching the calculation
+    response_data = dict(
+        station_data_file=services.sign_usgs_file(station_data_file),
+        n_stations=n_stations, station_data_issue=station_data_issue)
     return JsonResponse(response_data)
 
 
@@ -1133,9 +1194,10 @@ def impact_run_with_shakemap(request):
 
 
 def extract_report_from_datastore(dstore, iso3, file_format, page=1):
-    impact_group = dstore['impact']
-    if iso3 not in impact_group:
+    # only the reports listed in the impact resources can be downloaded
+    if iso3 not in complete_reports(dstore):
         raise ValueError(f"ISO3 '{iso3}' not found")
+    impact_group = dstore['impact']
     # the PNG of the first page is stored as report_png, the following
     # ones as report_png_2, report_png_3, ...
     name = f'report_{file_format}' + ('' if page == 1 else f'_{page}')
@@ -1169,6 +1231,10 @@ def build_impact_resources(request, calc_id, dstore):
         'exposure_by_mmi': None,
         'exposure_by_lse': {},
         'country_reports': {},
+        # outcome of the report generation for each country, explaining
+        # why a report is missing; None if the reports were not requested
+        # or were made by an older engine
+        'country_report_status': available['country_report_status'],
     }
     if available['assets']:
         outputs['assets'] = dict(png=_impact_output_url(
@@ -1226,11 +1292,7 @@ def build_impact_resources(request, calc_id, dstore):
 @require_http_methods(['GET'])
 def calc_impact_resources(request, calc_id):
     """Return impact-specific resources and their retrieval URLs."""
-    job = logs.dbcmd('get_job', int(calc_id))
-    if job is None:
-        return HttpResponseNotFound()
-    if not utils.user_has_permission(request, job.user_name, job.status):
-        return HttpResponseForbidden()
+    job = get_job_for_view(request, calc_id)
     with datastore.read(job.ds_calc_dir + '.hdf5') as ds:
         resources = build_impact_resources(request, calc_id, ds)
     return JsonResponse(resources)
@@ -1240,11 +1302,7 @@ def calc_impact_resources(request, calc_id):
 @cross_domain_ajax
 @require_http_methods(['GET'])
 def impact_report(request, calc_id):
-    job = logs.dbcmd('get_job', int(calc_id))
-    if job is None:
-        return HttpResponseNotFound()
-    if not utils.user_has_permission(request, job.user_name, job.status):
-        return HttpResponseForbidden()
+    job = get_job_for_view(request, calc_id)
     iso3 = request.GET.get("iso3")
     if not iso3:
         return HttpResponse("Missing iso3 parameter", status=400)
@@ -1294,6 +1352,8 @@ def aelo_run(request):
         a `django.http.HttpRequest` object containing lon, lat, site_name,
         asce_version, site_class, vs30
     """
+    if get_user_level(request) == 0:
+        return HttpResponseForbidden()
     data = drop_email_file_path(request.POST.dict())
     data.update(
         username=utils.get_username(request),
@@ -1446,6 +1506,7 @@ def calc_traceback(request, calc_id):
     """
     Get the traceback as a list of lines for a given ``calc_id``.
     """
+    get_job_for_view(request, calc_id)
     return internal_api.run(services.calc_traceback, int(calc_id))
 
 
@@ -1496,6 +1557,29 @@ def calc_result(request, result_id):
         services.calc_result, int(result_id), export_type)
 
 
+SECONDARY_PERILS = ('liquefaction', 'landslide')
+
+
+def _bad_secondary_peril():
+    # the answer when the secondary_peril parameter of exposure_by_lse is
+    # missing or invalid
+    return HttpResponseBadRequest(
+        'Please specify secondary_peril: "landslide" or "liquefaction"')
+
+
+def _output_error(exc, job, what):
+    # the answer when reading the output `what` of a job fails: 404 if the
+    # job has no such output (a missing dataset, or no datastore at all),
+    # since the request may be fine for another job; 500 otherwise, since
+    # the error is not caused by the request
+    missing = (isinstance(exc, KeyError) or
+               not os.path.exists(job.ds_calc_dir + '.hdf5'))
+    tb = ''.join(traceback.format_tb(exc.__traceback__))
+    return HttpResponse(
+        content='%s: %s in %s\n%s' % (exc.__class__.__name__, exc, what, tb),
+        content_type='text/plain', status=404 if missing else 500)
+
+
 @cross_domain_ajax
 @require_http_methods(['GET', 'HEAD'])
 def impact_results(request, calc_id):
@@ -1509,20 +1593,12 @@ def impact_results(request, calc_id):
     :returns:
         a JSON object as documented in rest-api.rst
     """
-    job = logs.dbcmd('get_job', int(calc_id))
-    if job is None:
-        return HttpResponseNotFound()
-    if not utils.user_has_permission(request, job.user_name, job.status):
-        return HttpResponseForbidden()
+    job = get_job_for_view(request, calc_id)
     try:
         with datastore.read(job.ds_calc_dir + '.hdf5') as ds:
             df = _extract(ds, 'aggrisk_tags')
     except Exception as exc:
-        tb = ''.join(traceback.format_tb(exc.__traceback__))
-        return HttpResponse(
-            content='%s: %s in %s\n%s' %
-            (exc.__class__.__name__, exc, 'aggrisk_tags', tb),
-            content_type='text/plain', status=400)
+        return _output_error(exc, job, 'aggrisk_tags')
     response_data = {'loss_type_descriptions': AGGRISK_FIELD_DESCRIPTION,
                      'impact': df.to_dict()}
     return JsonResponse(response_data)
@@ -1542,20 +1618,12 @@ def exposure_by_mmi(request, calc_id):
     :returns:
         a JSON object as documented in rest-api.rst
     """
-    job = logs.dbcmd('get_job', int(calc_id))
-    if job is None:
-        return HttpResponseNotFound()
-    if not utils.user_has_permission(request, job.user_name, job.status):
-        return HttpResponseForbidden()
+    job = get_job_for_view(request, calc_id)
     try:
         with datastore.read(job.ds_calc_dir + '.hdf5') as ds:
             df = _extract(ds, 'mmi_tags')
     except Exception as exc:
-        tb = ''.join(traceback.format_tb(exc.__traceback__))
-        return HttpResponse(
-            content='%s: %s in %s\n%s' %
-            (exc.__class__.__name__, exc, 'mmi_tags', tb),
-            content_type='text/plain', status=400)
+        return _output_error(exc, job, 'mmi_tags')
     response_data = {'column_descriptions': EXPOSURE_FIELD_DESCRIPTION,
                      'exposure_by_mmi': df.to_dict()}
     return JsonResponse(response_data)
@@ -1575,15 +1643,15 @@ def exposure_by_lse(request, calc_id):
     :returns:
         a JSON object as documented in rest-api.rst
     """
-    job = logs.dbcmd('get_job', int(calc_id))
     secondary_peril = request.GET.get('secondary_peril')
-    assert secondary_peril in ['liquefaction', 'landslide'], (
-        'Please specify secondary_peril: "landslide" or "liquefaction"')
-    discard_empty = request.GET.get('discard_empty', ['1'])[0] == '1'
-    if job is None:
-        return HttpResponseNotFound()
-    if not utils.user_has_permission(request, job.user_name, job.status):
-        return HttpResponseForbidden()
+    if secondary_peril not in SECONDARY_PERILS:
+        return _bad_secondary_peril()
+    try:
+        # accepts 0/1 and false/true, as documented in rest-api.rst
+        discard_empty = valid.boolean(request.GET.get('discard_empty', '1'))
+    except ValueError as exc:
+        return HttpResponseBadRequest(str(exc))
+    job = get_job_for_view(request, calc_id)
     try:
         with datastore.read(job.ds_calc_dir + '.hdf5') as ds:
             df = _extract(
@@ -1591,11 +1659,11 @@ def exposure_by_lse(request, calc_id):
                 f'exposure_by_lse?secondary_peril={secondary_peril}'
                 f'&discard_empty={discard_empty}')
     except Exception as exc:
-        tb = ''.join(traceback.format_tb(exc.__traceback__))
-        return HttpResponse(
-            content='%s: %s in %s\n%s' %
-            (exc.__class__.__name__, exc, 'exposure_by_lse', tb),
-            content_type='text/plain', status=400)
+        return _output_error(exc, job, 'exposure_by_lse')
+    # the extractor encodes the strings as bytes, which are not JSON
+    for col in df.columns:
+        if df[col].dtype.kind == 'S':
+            df[col] = hdf5.decode_array(df[col])
     column_description = {
         col: description
         for col, description in EXPOSURE_FIELD_DESCRIPTION.items()
@@ -1612,11 +1680,7 @@ def extract(request, calc_id, what):
     Wrapper over the `oq extract` command. If `setting.LOCKDOWN` is true
     only calculations owned by the current user can be retrieved.
     """
-    job = logs.dbcmd('get_job', int(calc_id))
-    if job is None:
-        return HttpResponseNotFound()
-    if not utils.user_has_permission(request, job.user_name, job.status):
-        return HttpResponseForbidden()
+    job = get_job_for_view(request, calc_id)
     path = request.get_full_path()
     n = len(request.path_info)
     query_string = unquote_plus(path[n:])
@@ -1650,13 +1714,9 @@ def extract(request, calc_id, what):
 @require_http_methods(['GET', 'HEAD'])
 def model_provenance(request, calc_id):
     """Authenticate and return the model provenance."""
-    if get_user_level(request) < 2:
+    if get_user_level(request) < 2 and not utils.is_superuser(request):
         return HttpResponseForbidden()
-    job = logs.dbcmd('get_job', int(calc_id))
-    if job is None:
-        return HttpResponseNotFound()
-    if not utils.user_has_permission(request, job.user_name, job.status):
-        return HttpResponseForbidden()
+    get_job_for_view(request, calc_id)
     return internal_api.run(
         services.model_provenance, int(calc_id))
 
@@ -1676,14 +1736,13 @@ def calc_datastore(request, job_id):
         of the requested artifact, if present, else throws a 404
     """
     user_level = get_user_level(request)
-    if user_level < 2 and not settings.ALLOW_DATASTORE_DOWNLOAD:
+    if (user_level < 2 and not utils.is_superuser(request) and
+            not settings.ALLOW_DATASTORE_DOWNLOAD):
         err_msg = f'{user_level=}, {settings.ALLOW_DATASTORE_DOWNLOAD=}'
         return HttpResponseForbidden(err_msg)
-    job = logs.dbcmd('get_job', int(job_id))
-    if job is None or not os.path.exists(job.ds_calc_dir + '.hdf5'):
+    job = get_job_for_view(request, job_id)
+    if not os.path.exists(job.ds_calc_dir + '.hdf5'):
         return HttpResponseNotFound()
-    if not utils.user_has_permission(request, job.user_name, job.status):
-        return HttpResponseForbidden()
 
     fname = job.ds_calc_dir + '.hdf5'
     response = FileResponse(
@@ -1722,10 +1781,10 @@ def calc_zip(request, job_id):
         A `django.http.HttpResponse` containing the content
         of the requested artifact, if present, else throws a 404
     """
-    if get_user_level(request) < 2:
+    if get_user_level(request) < 2 and not utils.is_superuser(request):
         return HttpResponseForbidden()
-    job = logs.dbcmd('get_job', int(job_id))
-    if job is None or not os.path.exists(job.ds_calc_dir + '.hdf5'):
+    job = get_job_for_view(request, job_id)
+    if not os.path.exists(job.ds_calc_dir + '.hdf5'):
         return HttpResponseNotFound()
     temp_dir = config.directory.custom_tmp or tempfile.gettempdir()
     tmpdir = tempfile.mkdtemp(dir=temp_dir)
@@ -1734,11 +1793,7 @@ def calc_zip(request, job_id):
             archive = export_job_archive(ds, tmpdir)
     except Exception as exc:
         shutil.rmtree(tmpdir, ignore_errors=True)
-        tb = ''.join(traceback.format_tb(exc.__traceback__))
-        return HttpResponse(
-            content='%s: %s in %s\n%s' %
-            (exc.__class__.__name__, exc, 'job_zip', tb),
-            content_type='text/plain', status=400)
+        return _output_error(exc, job, 'job_zip')
     return stream_response(archive, ZIP, f'job_{job_id}.zip')
 
 
@@ -1783,9 +1838,7 @@ def web_engine(request, **kwargs):
 @require_http_methods(['GET'])
 def web_engine_get_outputs(request, calc_id, **kwargs):
     application_mode = settings.APPLICATION_MODE
-    job = logs.dbcmd('get_job', calc_id)
-    if job is None:
-        return HttpResponseNotFound()
+    job = get_job_for_view(request, calc_id)
     size_mb = '?' if job.size_mb is None else '%.2f' % job.size_mb
     kwargs = dict(calc_id=calc_id, size_mb=size_mb)
     pngs = dict(hmaps=False)
@@ -1805,27 +1858,27 @@ def web_engine_get_outputs(request, calc_id, **kwargs):
                     if k.startswith('disagg_by_src-') and 'All' in k]
                 pngs['mce'] = 'mce.png' in ds['png']
                 pngs['mce_spectra'] = 'mce_spectra.png' in ds['png']
+        if application_mode == 'AELO':
+            # e.g. [[-61.071, 14.686, 0.0]]
+            kwargs['lon'], kwargs['lat'] = ds['oqparam'].sites[0][:2]
+            kwargs['site_class'] = get_site_class_display_name(ds)
+            # e.g. 'AELO for CCA'->'CCA'
+            kwargs['site_name'] = ds['oqparam'].description[9:]
+            try:
+                asce_version = ds['oqparam'].asce_version
+            except AttributeError:
+                # for backwards compatibility on old calculations
+                asce_version = oqvalidation.OqParam.asce_version.default
+            try:
+                kwargs['calc_aelo_version'] = ds.get_attr('/', 'aelo_version')
+            except KeyError:
+                kwargs['calc_aelo_version'] = '1.0.0'
+            kwargs['asce_version'] = oqvalidation.ASCE_VERSIONS[asce_version]
+            notes, warnings = get_aelo_notes_and_warnings(ds)
+            kwargs.update(notes=notes, warnings=warnings)
+        elif application_mode == 'IMPACT':
+            kwargs['warnings'] = get_impact_warnings(ds)
     kwargs['pngs'] = pngs
-    if application_mode == 'AELO':
-        # e.g. [[-61.071, 14.686, 0.0]]
-        kwargs['lon'], kwargs['lat'] = ds['oqparam'].sites[0][:2]
-        kwargs['site_class'] = get_site_class_display_name(ds)
-        # e.g. 'AELO for CCA'->'CCA'
-        kwargs['site_name'] = ds['oqparam'].description[9:]
-        try:
-            asce_version = ds['oqparam'].asce_version
-        except AttributeError:
-            # for backwards compatibility on old calculations
-            asce_version = oqvalidation.OqParam.asce_version.default
-        kwargs['asce_version'] = oqvalidation.ASCE_VERSIONS[asce_version]
-        try:
-            kwargs['calc_aelo_version'] = ds.get_attr('/', 'aelo_version')
-        except KeyError:
-            kwargs['calc_aelo_version'] = '1.0.0'
-        kwargs['asce_version'] = oqvalidation.ASCE_VERSIONS[asce_version]
-        kwargs['notes'], kwargs['warnings'] = get_aelo_notes_and_warnings(ds)
-    elif application_mode == 'IMPACT':
-        kwargs['warnings'] = get_impact_warnings(ds)
     return render(request, "engine/get_outputs.html", kwargs)
 
 
@@ -1919,7 +1972,7 @@ def get_aelo_notes_and_warnings(ds):
 @cross_domain_ajax
 @require_http_methods(['GET'])
 def web_engine_get_outputs_aelo(request, calc_id, **kwargs):
-    job = logs.dbcmd('get_job', calc_id)
+    job = get_job_for_view(request, calc_id)
     size_mb = '?' if job.size_mb is None else '%.2f' % job.size_mb
     asce07 = asce41 = None
     asce07_with_units = {}
@@ -2030,10 +2083,22 @@ def determine_precision(weights):
 
 
 def get_impact_warnings(ds):
-    warnings = None
-    if 'warnings' in ds:
-        warnings = '\n'.join(s.decode('utf8') for s in ds['warnings'])
-    return warnings
+    warnings = []
+    if 'warnings' in ds:  # report failures stored by older engines
+        warnings.extend(s.decode('utf8') for s in ds['warnings'])
+    warnings.extend(format_report_status(read_report_status(ds), FAILED))
+    return '\n'.join(warnings) or None
+
+
+def get_impact_report_notes(ds):
+    """
+    :returns: the lines explaining why no country impact report was
+        generated, apart from the failures (which are warnings)
+    """
+    if not ds['oqparam'].make_impact_reports:
+        return ['Country impact reports were not requested']
+    statuses = relevant_report_status(read_report_status(ds))
+    return format_report_status(statuses, SKIPPED)
 
 
 def format_oqparam(oqparam, model_used=None):
@@ -2134,9 +2199,7 @@ def _get_impact_losses(ds):
 @cross_domain_ajax
 @require_http_methods(['GET'])
 def web_engine_get_outputs_impact(request, calc_id):
-    job = logs.dbcmd('get_job', calc_id)
-    if job is None:
-        return HttpResponseNotFound()
+    job = get_job_for_view(request, calc_id)
     description = job.description
     job_start_time = job.start_time
     job_start_time_str = job.start_time.strftime('%Y-%m-%d %H:%M:%S') + ' UTC'
@@ -2159,8 +2222,9 @@ def web_engine_get_outputs_impact(request, calc_id):
                 oqparam.local_timestamp if oqparam.local_timestamp != 'None'
                 else None)
         impact_resources = build_impact_resources(request, calc_id, ds)
+        warnings = get_impact_warnings(ds)
+        report_notes = get_impact_report_notes(ds)
     size_mb = '?' if job.size_mb is None else '%.2f' % job.size_mb
-    warnings = get_impact_warnings(ds)
     if local_timestamp_str is not None:
         local_timestamp = datetime.strptime(
             local_timestamp_str, '%Y-%m-%d %H:%M:%S%z')
@@ -2176,7 +2240,8 @@ def web_engine_get_outputs_impact(request, calc_id):
                        size_mb=size_mb, losses=losses,
                        losses_header=losses_header,
                        weights_precision=weights_precision,
-                       warnings=warnings, impact_resources=impact_resources,
+                       warnings=warnings, report_notes=report_notes,
+                       impact_resources=impact_resources,
                        usgs_id=usgs_id, input_params=input_params)
                   )
 
@@ -2184,11 +2249,7 @@ def web_engine_get_outputs_impact(request, calc_id):
 @cross_domain_ajax
 @require_http_methods(['GET'])
 def download_aggrisk(request, calc_id):
-    job = logs.dbcmd('get_job', int(calc_id))
-    if job is None:
-        return HttpResponseNotFound()
-    if not utils.user_has_permission(request, job.user_name, job.status):
-        return HttpResponseForbidden()
+    job = get_job_for_view(request, calc_id)
     with datastore.read(job.ds_calc_dir + '.hdf5') as ds:
         losses = views.view('aggrisk', ds)
     # Create the HttpResponse object with the appropriate CSV header.
@@ -2254,13 +2315,11 @@ def _impact_summary_labels(oqparam):
 def extract_html_table(request, calc_id, name):
     summarize = _get_bool_param(request.GET, 'summarize')
     secondary_peril = request.GET.get('secondary_peril')
+    if name == 'exposure_by_lse' and secondary_peril not in SECONDARY_PERILS:
+        return _bad_secondary_peril()
     if secondary_peril:
         name += f'?secondary_peril={secondary_peril}'
-    job = logs.dbcmd('get_job', int(calc_id))
-    if job is None:
-        return HttpResponseNotFound()
-    if not utils.user_has_permission(request, job.user_name, job.status):
-        return HttpResponseForbidden()
+    job = get_job_for_view(request, calc_id)
     if not can_extract(request, name):
         return HttpResponseForbidden()
     try:
@@ -2268,11 +2327,7 @@ def extract_html_table(request, calc_id, name):
             table = _extract(ds, name)
             oqparam = ds['oqparam']
     except Exception as exc:
-        tb = ''.join(traceback.format_tb(exc.__traceback__))
-        return HttpResponse(
-            content='%s: %s in %s\n%s' %
-            (exc.__class__.__name__, exc, name, tb),
-            content_type='text/plain', status=400)
+        return _output_error(exc, job, name)
     # Using display names of the exporters if available
     display_names = DISPLAY_NAME.copy()
     display_names.update({
@@ -2373,6 +2428,10 @@ def extract_html_table(request, calc_id, name):
                 AGGRISK_FIELD_DESCRIPTION[key], explanation)
             for key, explanation in REPORTED_VALUE_EXPLANATION.items()
         ) + '</ul>'
+        damage_states = '<ul>' + ''.join(
+            '<li><strong>%s:</strong> %s.</li>' % (state, explanation)
+            for state, explanation in DAMAGE_STATE_EXPLANATION.items()
+        ) + '</ul>'
         additional_explanations = {
             'value': (
                 'The exposed value depends on the impact metric. Below we '
@@ -2382,6 +2441,8 @@ def extract_html_table(request, calc_id, name):
         }
         explanations = {
             'Loss types': loss_types,
+            # the loss types refer to the damage states
+            'Damage states': damage_states,
             **additional_explanations,
         }
         field_explanations = [
@@ -2459,7 +2520,7 @@ def calc_create_tag(request, tag_name):
     """
     Create a tag named `tag_name`
     """
-    user_level = get_user_level(request)
+    user_level = _get_tag_user_level(request)
     return create_tag(user_level, tag_name)
 
 
@@ -2470,7 +2531,7 @@ def calc_delete_tag(request, tag_name):
     """
     Delete a tag named `tag_name`
     """
-    user_level = get_user_level(request)
+    user_level = _get_tag_user_level(request)
     return delete_tag(user_level, tag_name)
 
 
@@ -2481,7 +2542,7 @@ def calc_add_tag(request, calc_id, tag_name):
     """
     Assign to the calculation of given `calc_id` a tag named `tag_name`
     """
-    user_level = get_user_level(request)
+    user_level = _get_tag_user_level(request)
     return add_tag_to_job(user_level, calc_id, tag_name)
 
 
@@ -2492,7 +2553,7 @@ def calc_remove_tag(request, calc_id, tag_name):
     """
     Remove the tag named `tag_name` from the calculation of given `calc_id`
     """
-    user_level = get_user_level(request)
+    user_level = _get_tag_user_level(request)
     return remove_tag_from_job(user_level, calc_id, tag_name)
 
 
@@ -2504,7 +2565,7 @@ def calc_set_preferred_job_for_tag(request, calc_id, tag_name):
     Set the calculation of given `calc_id` as the preferred one for tag
     `tag_name`
     """
-    user_level = get_user_level(request)
+    user_level = _get_tag_user_level(request)
     return set_preferred_job_for_tag(user_level, calc_id, tag_name)
 
 
@@ -2515,7 +2576,7 @@ def calc_unset_preferred_job_for_tag(request, tag_name):
     """
     Unset the preferred job for tag `tag_name`
     """
-    user_level = get_user_level(request)
+    user_level = _get_tag_user_level(request)
     return unset_preferred_job_for_tag(user_level, tag_name)
 
 
@@ -2538,6 +2599,18 @@ def calc_list_tags(request):
     List all the available tags
     """
     return list_tags()
+
+
+@require_http_methods(['GET'])
+@cross_domain_ajax
+def calc_filter_values(request):
+    """
+    Return the distinct calculation_mode and status values of the
+    calculations visible to the user, used to populate the filter dropdowns.
+    """
+    return internal_api.run(
+        services.calc_filter_values, utils.get_valid_users(request),
+        not utils.is_superuser(request))
 
 
 @require_http_methods(['GET'])

@@ -17,6 +17,7 @@
 # along with OpenQuake.  If not, see <http://www.gnu.org/licenses/>.
 
 # NB: run these tests with OQ_APPLICATION_MODE=RESTRICTED (not verified yet for this file),
+import os
 import sys
 import zlib
 import json
@@ -25,6 +26,8 @@ import random
 import tempfile
 from unittest import mock, skipIf
 import django
+from django.core.exceptions import ImproperlyConfigured
+from django.test import override_settings
 from django.urls import reverse
 from datetime import datetime, timedelta
 from openquake.baselib import config
@@ -36,6 +39,8 @@ from openquake.commonlib.auth import API_KEY
 from openquake.commonlib.dbapi import db
 from openquake.engine import engine as engine_mod
 from openquake.engine.engine import create_jobs
+from openquake.server.apps import check_allowed_hosts
+from openquake.server.settings import hosts_from_env
 from openquake.server.tests.views_test import (
     get_or_create_user, random_string, start_webui, stop_webui)
 
@@ -84,6 +89,26 @@ class RestrictedModeTestCase(django.test.TransactionTestCase):
         if ret.status_code != 200:
             raise RuntimeError(
                 'Unable to remove job %s:\n%s' % (calc_id, ret))
+
+    def test_allowed_hosts(self):
+        # with authentication '*' is refused, since the links sent by email
+        # (e.g. to reset a password) are built from the Host of the request
+        with override_settings(ALLOWED_HOSTS=['*']):
+            with self.assertRaises(ImproperlyConfigured):
+                check_allowed_hosts()
+        with override_settings(ALLOWED_HOSTS=['example.org', 'localhost']):
+            check_allowed_hosts()
+        with override_settings(LOCKDOWN=False, ALLOWED_HOSTS=['*']):
+            check_allowed_hosts()  # no authentication, no emails
+        with mock.patch.dict(
+                os.environ, {'OQ_ALLOWED_HOSTS': ' example.org, ,localhost '}):
+            self.assertEqual(hosts_from_env(), ['example.org', 'localhost'])
+        # a request for another host is refused, so the password reset
+        # cannot be requested with a forged Host
+        url = self.c.base_url + reverse('reset_password')
+        resp = self.c.session.get(url, headers={'Host': 'attacker.example'})
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(self.c.session.get(url).status_code, 200)
 
     def test_authentication_status(self):
         response = self.c.get('/v1/authentication/status')
@@ -238,6 +263,32 @@ class RestrictedModeTestCase(django.test.TransactionTestCase):
            {'status': 'complete'}, job.calc_id)
         self.remove_calc(job.calc_id)
 
+    def test_abort_other_users_job_is_forbidden(self):
+        # user2 is not a superuser and is in no group, so it must not abort
+        # the jobs of user1, nor learn whether they are running (before,
+        # a job not running answered 200 with "Job N is not running")
+        self.user2.is_superuser = False
+        self.user2.save()
+        self.user1.groups.clear()
+        self.user2.groups.clear()
+        job_dic = dict(calculation_mode='event_based',
+                       description='test_abort_other_users_job')
+        [job] = create_jobs([job_dic], user_name=self.user1.username)
+        self.c.login(username=self.user2.username, password=self.password2)
+        for status in ('complete', 'executing'):
+            db("UPDATE job SET ?D WHERE id=?x", {'status': status},
+               job.calc_id)
+            ret = self.post(f'{job.calc_id}/abort')
+            self.assertEqual(ret.status_code, 403, status)
+            self.assertEqual(db('SELECT status FROM job WHERE id=?x',
+                                job.calc_id)[0].status, status)
+        # a job that does not exist
+        self.assertEqual(self.post('999999999/abort').status_code, 404)
+        self.c.login(username=self.user1.username, password=self.password1)
+        db("UPDATE job SET ?D WHERE id=?x",
+           {'status': 'complete', 'is_running': 0}, job.calc_id)
+        self.remove_calc(job.calc_id)
+
     def test_group_permission_allows_low_level_users_to_share_own_jobs(self):
         from django.contrib.auth.models import Group, Permission
         from django.contrib.contenttypes.models import ContentType
@@ -323,6 +374,73 @@ class RestrictedModeTestCase(django.test.TransactionTestCase):
 
         self.c.login(username=self.user1.username, password=self.password1)
         self.remove_calc(job.calc_id)
+
+    def test_other_users_job_is_forbidden(self):
+        # user2 has level 2 but is not a superuser and is in no group, so it
+        # must not see the jobs of user1 unless they are shared
+        self.user2.is_superuser = False
+        self.user2.save()
+        self.user1.groups.clear()
+        self.user2.groups.clear()
+        job_dic = dict(calculation_mode='event_based',
+                       description='test_other_users_job_is_forbidden')
+        [job] = create_jobs([job_dic], user_name=self.user1.username)
+        calc_id = job.calc_id
+        db("UPDATE job SET ?D WHERE id=?x",
+           {'status': 'complete', 'is_running': 0}, calc_id)
+        log_paths = [f'{calc_id}/log/0:', f'{calc_id}/log/size',
+                     f'{calc_id}/traceback']
+
+        self.c.login(username=self.user2.username, password=self.password2)
+        for path in log_paths + [f'{calc_id}/job_zip']:
+            self.assertEqual(self.get(path).status_code, 403, path)
+        ret = self.c.get(f'/engine/{calc_id}/outputs')
+        self.assertEqual(ret.status_code, 403)
+        # a risk calculation cannot reuse the hazard of another user
+        ret = self.post('run', dict(hazard_job_id=calc_id))
+        self.assertEqual(ret.status_code, 403)
+        ret = self.post('run_ini', dict(job_ini='job.ini',
+                                        hazard_job_id=calc_id))
+        self.assertEqual(ret.status_code, 403)
+        ret = self.post('run', dict(hazard_job_id='not-an-id'))
+        self.assertEqual(ret.status_code, 400)
+        self.assertEqual(self.get('999999999/log/size').status_code, 404)
+
+        # once shared, the job becomes visible to the other users
+        db("UPDATE job SET ?D WHERE id=?x", {'status': 'shared'}, calc_id)
+        for path in log_paths:
+            self.assertEqual(self.get(path).status_code, 200, path)
+
+        # a superuser can see the job even if not shared and even with a
+        # level below 2; the job.zip request gets past the level and the
+        # ownership checks and fails only because there is no datastore
+        db("UPDATE job SET ?D WHERE id=?x", {'status': 'complete'}, calc_id)
+        self.user2.is_superuser = True
+        self.user2.save()
+        self.user2.profile.level = 1
+        self.user2.profile.save()
+        for path in log_paths:
+            self.assertEqual(self.get(path).status_code, 200, path)
+        self.assertEqual(self.get(f'{calc_id}/job_zip').status_code, 404)
+        ret = self.get(f'{calc_id}/model_provenance')
+        self.assertEqual(ret.status_code, 200)
+        # the level 2 restriction on tags does not apply to superusers
+        tag = 'test_superuser_tag'
+        for path in [f'create_tag/{tag}', f'{calc_id}/add_tag/{tag}',
+                     f'{calc_id}/set_preferred_job_for_tag/{tag}',
+                     f'unset_preferred_job_for_tag/{tag}',
+                     f'{calc_id}/remove_tag/{tag}', f'delete_tag/{tag}']:
+            self.assertEqual(self.post(path).status_code, 200, path)
+        self.user2.is_superuser = False
+        self.user2.save()
+        self.user2.profile.level = 2
+        self.user2.profile.save()
+
+        # the owner can always see it
+        self.c.login(username=self.user1.username, password=self.password1)
+        for path in log_paths:
+            self.assertEqual(self.get(path).status_code, 200, path)
+        self.remove_calc(calc_id)
 
     # TEST TAGGING
     def test_tagging_job(self):

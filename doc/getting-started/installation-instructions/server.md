@@ -21,6 +21,8 @@ Then, copy the contents of `openquake/server/local_settings.py.server` into `ope
 The above settings override the variables specified in the Django settings.py file, to make the WebUI behave properly in the context of a multi-user server installation.
 For instance, `APPLICATION_MODE = 'RESTRICTED'` enables the authentication backend to restrict the use of the web interface to authorized users.
 
+When authentication is enabled, `ALLOWED_HOSTS` must list the host names used to reach the server (e.g. `ALLOWED_HOSTS = ['example.org', 'localhost', '127.0.0.1']`): the WebUI refuses to start with the default `'*'`, since the links sent by email, e.g. to reset a password, are built from the host of the request. The host names can also be given with the `OQ_ALLOWED_HOSTS` environment variable (comma-separated); a value in `local_settings.py` takes precedence.
+
 #### Configure the STATIC_ROOT folder
 
 STATIC_ROOT is the full, absolute path to your static files folder.
@@ -263,12 +265,20 @@ systemctl status  openquake-webui.service
 Please refer to the nginx installation istructions for your operating system.
 
 *nginx* must be configured to act as a reverse proxy for *gunicorn* and to provide static
-content (see [documentation](https://docs.gunicorn.org/en/stable/deploy.html)).
+content (see [documentation](https://gunicorn.org/deploy/)).
 
 When the reverse proxy is configured, add the following to `openquake/server/local_settings.py`:
 ```python
 USE_REVERSE_PROXY = True
 ```
+
+### Security headers
+
+The WebUI sends with every response the headers telling the browsers not to show it inside a frame of any site (`X-Frame-Options: DENY`), to use the declared content type of the files, not to send its URLs to the external sites linked by its pages, and to isolate its windows from the ones of other sites. The defaults are set in `openquake/server/settings.py` and can be changed in `openquake/server/local_settings.py`. For instance, to let the pages of the WebUI itself (but no other site) show the WebUI inside a frame:
+```python
+X_FRAME_OPTIONS = 'SAMEORIGIN'
+```
+`X_FRAME_OPTIONS` can only be `'DENY'` or `'SAMEORIGIN'`; with any other value the WebUI does not start. The other settings are `SECURE_CONTENT_TYPE_NOSNIFF`, `SECURE_REFERRER_POLICY` and `SECURE_CROSS_ORIGIN_OPENER_POLICY` (see the Django documentation).
 
 ***
 

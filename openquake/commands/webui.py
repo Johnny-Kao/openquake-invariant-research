@@ -25,7 +25,7 @@ import psutil
 
 from openquake.baselib import config, general
 from openquake.commonlib import dbapi
-from openquake.commonlib.auth import API_KEY
+from openquake.commonlib.auth import API_KEY, api_key_error
 from openquake.server import postinstall
 from openquake.server.db import actions
 from openquake.server.utils import check_webserver_running
@@ -129,6 +129,9 @@ def main(cmd, hostport='127.0.0.1:8800', skip_browser: bool = False):
         _stop(hostport)
         return
 
+    error = api_key_error()
+    if error:
+        sys.exit(error)
     api_host, api_port = hostport.rsplit(':', 1)
     if api_host == '0.0.0.0':
         api_host = '127.0.0.1'
@@ -142,6 +145,10 @@ def main(cmd, hostport='127.0.0.1:8800', skip_browser: bool = False):
     if os.path.isfile(dbpath) and not os.access(dbpath, os.W_OK):
         sys.exit('This command must be run by the proper user: '
                  'see the documentation for details')
+    # this is the development server started by `oq webui start`: in server
+    # installations the WebUI runs under gunicorn and never gets here, since
+    # the database is upgraded by `oq engine --upgrade-db` before the service
+    # starts, so the upgrade is not run concurrently by the WebUI
     actions.upgrade_db(dbapi.db)
     errors = postinstall.postinstall(sys.executable)
     if errors:

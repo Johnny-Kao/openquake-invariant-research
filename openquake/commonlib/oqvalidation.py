@@ -34,6 +34,7 @@ import itertools
 
 from openquake.baselib import __version__, hdf5, general, config
 from openquake.baselib.parallel import Starmap
+from openquake.baselib.onnx import check_onnxruntime
 from openquake.baselib.general import (
     DictArray, AccumDict, engine_version, count_lines)
 from openquake.hazardlib.imt import from_string, sort_by_imt, sec_imts
@@ -69,8 +70,12 @@ which means that not specifying them will raise an error when running
 a calculation for which they are required.
 
 override_vs30:
-  Optional Vs30 parameter to override the site model Vs30
-  Example: *override_vs30 = 800*
+  Optional Vs30 parameter to override the Vs30 of all the sites, also of the
+  sites with a Vs30 from the site model. With several values, each site is
+  copied once for each value, and its custom_site_id ends with the index of
+  the value (e.g. 1001:0, 1001:1). A single value does not change the
+  custom_site_id
+  Example: *override_vs30 = 500 800*
   Default: None
 
 aggregate_by:
@@ -872,9 +877,11 @@ near_far_threshold_km:
   Default: 0.2
 
 surface_rupture_depth_tolerance_km:
-  PFD only: a rupture contributes surface-displacement hazard only if
-  its top edge reaches within this depth (km); deeper (buried) ruptures
-  are skipped.
+  PFD only: a rupture is at the surface if its top edge reaches within
+  this depth (km). For the floating sources (simple, complex and kite
+  faults) the positions at the surface carry the rate of the positions
+  down dip with the same magnitude and position along strike; for the
+  other sources the deeper (buried) ruptures are skipped.
   Example: *surface_rupture_depth_tolerance_km = 0.01*.
   Default: 0.01
 
@@ -1557,6 +1564,7 @@ class OqParam(valid.ParamSet):
                 f'pick one of {sorted(imc_conversion.TARGET_NAMES)}')
         self._set_truncation_levels(names_vals)
         self.check_siteid()
+        self.check_aelo_site_params()
         hc0 = ('hazard_calculation_id' in names_vals and
                names_vals['hazard_calculation_id'] == 0)
         if hc0:
@@ -1624,6 +1632,9 @@ class OqParam(valid.ParamSet):
                 self.raise_invalid('Missing pfd_logic_tree_file')
             path = os.path.join(self.base_path, fname)
             PFDLogicTree(path)  # validate the logic tree
+            if not self.investigation_time:
+                # the curves are probabilities in the investigation time
+                self.raise_invalid('missing investigation_time')
             # the kernel works per source and yields annual rates
             if 'use_rates' in given and not self.use_rates:
                 logging.warning(
@@ -1890,6 +1901,7 @@ class OqParam(valid.ParamSet):
         super().validate()
         self.check_source_model()
         self.check_impact()
+        self.check_onnx()
         if isinstance(self.hazard_calculation_id, str):
             path = self.hazard_calculation_id
             if not os.path.isabs(path):
@@ -2156,6 +2168,11 @@ class OqParam(valid.ParamSet):
             # computed by two GMPEs, Youd and Zang, Zhao
             if imt.startswith(('AvgSA', 'PGA', 'PGV', 'SA', 'MMI', 'LSD')):
                 pass  # ground shaking IMT
+            elif (imt == 'JMA' and
+                  self.calculation_mode == 'scenario_damage' and
+                  self.inputs.get('gmfs')):
+                # Preserve native JMA for damage from imported shaking only.
+                pass
             else:
                 raise ValueError(f'The risk functions contain {imt} which is '
                                  f'not in the secondary IMTs {seco_imts}')
@@ -2828,6 +2845,20 @@ class OqParam(valid.ParamSet):
             raise ValueError(f'There are {len(self.sites)} sites but '
                              f'{self.siteid=}')
 
+    def check_aelo_site_params(self):
+        """
+        In AELO mode site parameters must come from the site_model_file.
+        If reference_* values are also set (i.e., present in the job file),
+        every site incorrectly gets the same vs30 and the per-site values
+        (including model-specific parameters like xvf or region).
+        """
+        if (self.aelo and self.inputs.get('site_model')
+                and not numpy.isnan(self.reference_vs30_value)):
+            self.raise_invalid(
+                'In AELO mode, remove reference_vs30_value (and any '
+                'other reference_* entries) from the [site_params] '
+                'section of the job ini.')
+
     def check_uniform_hazard_spectra(self):
         ok_imts = [imt for imt in self.imtls if imt == 'PGA' or
                    imt.startswith('SA')]
@@ -2845,6 +2876,13 @@ class OqParam(valid.ParamSet):
         if self.impact and not self.region_grid_spacing:
             self.raise_invalid('region_grid_spacing must be set in impact '
                                'mode')
+
+    def check_onnx(self):
+        # secondary perils needing onnxruntime must fail here, before the
+        # calculation starts, and not in the middle of read_inputs
+        for sp in self.get_sec_perils():
+            if sp.requires_onnx:
+                check_onnxruntime(type(sp).__name__)
 
     def check_source_model(self):
         if ('hazard_curves' in self.inputs or 'gmfs' in self.inputs
