@@ -382,9 +382,9 @@ class RiskModel(object):
         else:
             values = assets['value-' + loss_type].to_numpy()
         rtime = self.risk_investigation_time or self.investigation_time
-        lrcurves = numpy.array(
-            [scientific.classical(
-                vf, imls, poes, lratios, self.investigation_time, rtime)] * n)
+        curve = scientific.classical(
+            vf, imls, poes, lratios, self.investigation_time, rtime)
+        lrcurves = numpy.broadcast_to(curve, (n,) + curve.shape)
         return rescale(lrcurves, values)
 
     def classical_bcr(self, peril, loss_type, assets, hazard, rng=None):
