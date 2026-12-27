@@ -1,0 +1,47 @@
+name: OQ-58 native paired benchmark
+on:
+  push:
+    branches: [research/oq58-benchmark]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OQ_DISTRIBUTE: 'no'
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  NUMBA_NUM_THREADS: '1'
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify exact candidate and baseline
+        run: |
+          test "$(git rev-parse HEAD^)" = "5e7187234999a6975b666a743edb3a43b1f035ae"
+          test "$(git rev-parse HEAD^^)" = "5018d70b86ed0d2fa13dbd6597e0a39d786de89a"
+          test "$(git rev-parse HEAD^^{tree})" = "5347736c5dc38beb314fcfe65a1963961716eef7"
+          git diff --check HEAD^^ HEAD^
+      - name: Native Engine installation
+        run: |
+          python install.py devel
+          source ~/openquake/bin/activate
+          pip check
+          python -c "import numpy, numba, scipy, toml, h3; assert not numba.config.DISABLE_JIT; print(numpy.__version__, scipy.__version__, numba.__version__)"
+      - name: Native paired measurements with A/A control
+        run: |
+          source ~/openquake/bin/activate
+          PYTHONPATH="$PWD" python -u .research/oq58/benchmark.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq58-native-benchmark
+          include-hidden-files: true
+          path: .research/oq58/results.json
