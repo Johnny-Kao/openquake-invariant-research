@@ -1,0 +1,95 @@
+name: OQ-16 V3 research validation
+on:
+  push:
+    branches: [research/oq16-v3]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OQ_DISTRIBUTE: 'no'
+jobs:
+  risklib:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install native engine
+        run: |
+          python install.py devel
+          source ~/openquake/bin/activate
+          pip install pytest pytest-xdist pytest-django flake8 ruff
+          pip install -r requirements-aelo-py-linux64.txt
+          oq engine --upgrade-db
+      - name: RED - reproduce on exact baseline implementation
+        run: |
+          set -e
+          source ~/openquake/bin/activate
+          git restore --source=HEAD~2 -- openquake/risklib/scientific.py
+          trap 'git restore --source=HEAD -- openquake/risklib/scientific.py' EXIT
+          set +e
+          python -m pytest -q openquake/risklib/tests/scientific_test.py::RiskComputerTestCase::test_classical_loss_ratio_alignment openquake/risklib/tests/scientific_test.py::RiskComputerTestCase::test_classical_zero_weight_grid openquake/risklib/tests/scientific_test.py::RiskComputerTestCase::test_classical_zero_weight_mixture --junitxml=red.xml
+          result=$?
+          set -e
+          test "$result" -eq 1
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse('red.xml')
+          expected = ["test_classical_loss_ratio_alignment","test_classical_zero_weight_grid","test_classical_zero_weight_mixture"]
+          cases = root.findall('.//testcase')
+          for name in expected:
+              matches = [case for case in cases if name in case.attrib.get('name', '')]
+              assert matches, (name, 'not collected')
+              assert any(case.find('failure') is not None for case in matches), (name, 'did not fail')
+          assert not any(case.find('error') is not None for case in cases), 'test setup error'
+          print('Expected RED regressions reproduced')
+          PY
+      - name: GREEN - native risklib and configuration
+        run: |
+          source ~/openquake/bin/activate
+          git diff --exit-code -- openquake/risklib/scientific.py
+          python -m pytest -q openquake/risklib/tests --junitxml=green.xml
+      - name: Style checks
+        run: |
+          source ~/openquake/bin/activate
+          ruff check openquake
+          python -m pytest -q openquake/baselib/tests/flake8_test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq16-risklib-results
+          path: |
+            red.xml
+            green.xml
+  calculator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install native engine
+        run: |
+          python install.py devel
+          source ~/openquake/bin/activate
+          pip install pytest pytest-xdist pytest-django
+          pip install -r requirements-aelo-py-linux64.txt
+          oq engine --upgrade-db
+      - name: Full relevant calculator QA (no golden regeneration)
+        run: |
+          source ~/openquake/bin/activate
+          unset OQ_OVERWRITE
+          python -m pytest -q -n auto openquake/calculators/tests/classical_risk_test.py --junitxml=qa.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq16-calculator-results
+          path: qa.xml
