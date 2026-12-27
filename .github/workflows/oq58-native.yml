@@ -1,0 +1,139 @@
+name: OQ-58 native research validation
+on:
+  push:
+    branches: [research/oq58-array-materialization]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OQ_DISTRIBUTE: 'no'
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  NUMBA_NUM_THREADS: '1'
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify exact six-file candidate and baseline
+        run: |
+          test "$(git rev-parse HEAD^)" = "5e7187234999a6975b666a743edb3a43b1f035ae"
+          test "$(git rev-parse HEAD^^)" = "5018d70b86ed0d2fa13dbd6597e0a39d786de89a"
+          test "$(git rev-parse HEAD^^^{tree})" = "553837d09a57cebac2143463afc38b809d020595"
+          test "$(git rev-parse HEAD^^{tree})" = "5347736c5dc38beb314fcfe65a1963961716eef7"
+          git diff --check HEAD^^ HEAD^
+          git diff --name-only HEAD^^ HEAD^ | tee "$RUNNER_TEMP/oq58-files"
+          printf '%s\n' openquake/hazardlib/calc/conditioned_gmfs.py openquake/hazardlib/calc/gmf.py openquake/hazardlib/gsim/aristeidou_2024.py openquake/hazardlib/gsim/bayless_abrahamson_2018.py openquake/hazardlib/truncated_mvn.py openquake/risklib/riskmodels.py | diff - "$RUNNER_TEMP/oq58-files"
+      - name: Install native Engine with real dependencies
+        run: |
+          python install.py devel
+          source ~/openquake/bin/activate
+          pip install pytest pytest-xdist pytest-django flake8 ruff
+          pip install -r requirements-aelo-py-linux64.txt
+          pip check
+          oq engine --upgrade-db
+          python -c "import numpy, numba, toml, h3; print(numpy.__version__, numba.__version__, numba.config.DISABLE_JIT); assert not numba.config.DISABLE_JIT"
+      - name: Compare native baseline and candidate component outputs
+        run: |
+          source ~/openquake/bin/activate
+          git restore --source=5018d70b86ed0d2fa13dbd6597e0a39d786de89a -- openquake/hazardlib/calc/conditioned_gmfs.py openquake/hazardlib/calc/gmf.py openquake/hazardlib/gsim/aristeidou_2024.py openquake/hazardlib/gsim/bayless_abrahamson_2018.py openquake/hazardlib/truncated_mvn.py openquake/risklib/riskmodels.py
+          trap 'git restore --source=HEAD -- openquake/hazardlib/calc/conditioned_gmfs.py openquake/hazardlib/calc/gmf.py openquake/hazardlib/gsim/aristeidou_2024.py openquake/hazardlib/gsim/bayless_abrahamson_2018.py openquake/hazardlib/truncated_mvn.py openquake/risklib/riskmodels.py' EXIT
+          PYTHONPATH="$PWD" python .research/oq58/validate.py "$PWD" baseline-output
+          git restore --source=HEAD -- openquake/hazardlib/calc/conditioned_gmfs.py openquake/hazardlib/calc/gmf.py openquake/hazardlib/gsim/aristeidou_2024.py openquake/hazardlib/gsim/bayless_abrahamson_2018.py openquake/hazardlib/truncated_mvn.py openquake/risklib/riskmodels.py
+          git diff --exit-code -- openquake/hazardlib/calc/conditioned_gmfs.py openquake/hazardlib/calc/gmf.py openquake/hazardlib/gsim/aristeidou_2024.py openquake/hazardlib/gsim/bayless_abrahamson_2018.py openquake/hazardlib/truncated_mvn.py openquake/risklib/riskmodels.py
+          PYTHONPATH="$PWD" python .research/oq58/validate.py "$PWD" candidate-output
+          python .research/oq58/compare.py
+      - name: Native affected subsystem suites
+        run: |
+          source ~/openquake/bin/activate
+          set +e
+          python -m pytest -q openquake/risklib/tests/classical_test.py openquake/risklib/tests/riskmodels_test.py openquake/hazardlib/tests/gsim/bayless_abrahamson_2018_test.py openquake/hazardlib/tests/gsim/aristeidou_2024_test.py openquake/hazardlib/tests/calc/conditioned_gmfs_test.py openquake/hazardlib/tests/calc/gmf_test.py --junitxml=candidate-suite.xml
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            git restore --source=5018d70b86ed0d2fa13dbd6597e0a39d786de89a -- openquake/hazardlib/calc/conditioned_gmfs.py openquake/hazardlib/calc/gmf.py openquake/hazardlib/gsim/aristeidou_2024.py openquake/hazardlib/gsim/bayless_abrahamson_2018.py openquake/hazardlib/truncated_mvn.py openquake/risklib/riskmodels.py
+            trap 'git restore --source=HEAD -- openquake/hazardlib/calc/conditioned_gmfs.py openquake/hazardlib/calc/gmf.py openquake/hazardlib/gsim/aristeidou_2024.py openquake/hazardlib/gsim/bayless_abrahamson_2018.py openquake/hazardlib/truncated_mvn.py openquake/risklib/riskmodels.py' EXIT
+            set +e
+            python -m pytest -q openquake/risklib/tests/classical_test.py openquake/risklib/tests/riskmodels_test.py openquake/hazardlib/tests/gsim/bayless_abrahamson_2018_test.py openquake/hazardlib/tests/gsim/aristeidou_2024_test.py openquake/hazardlib/tests/calc/conditioned_gmfs_test.py openquake/hazardlib/tests/calc/gmf_test.py --junitxml=baseline-suite.xml
+            brc=$?
+            set -e
+            echo "Candidate status $rc; unchanged baseline status $brc"
+          fi
+          exit "$rc"
+      - name: Architecture and style
+        if: always()
+        run: |
+          source ~/openquake/bin/activate
+          git diff --exit-code -- openquake/hazardlib/calc/conditioned_gmfs.py openquake/hazardlib/calc/gmf.py openquake/hazardlib/gsim/aristeidou_2024.py openquake/hazardlib/gsim/bayless_abrahamson_2018.py openquake/hazardlib/truncated_mvn.py openquake/risklib/riskmodels.py
+          ruff check openquake
+          python -m pytest -q openquake/commands/tests/independence_test.py openquake/baselib/tests/flake8_test.py --junitxml=architecture-style.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq58-native-evidence
+          path: |
+            baseline-output/
+            candidate-output/
+            candidate-suite.xml
+            baseline-suite.xml
+            architecture-style.xml
+  calculator-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Verify exact six-file candidate and baseline
+        run: |
+          test "$(git rev-parse HEAD^)" = "5e7187234999a6975b666a743edb3a43b1f035ae"
+          test "$(git rev-parse HEAD^^)" = "5018d70b86ed0d2fa13dbd6597e0a39d786de89a"
+          test "$(git rev-parse HEAD^^^{tree})" = "553837d09a57cebac2143463afc38b809d020595"
+          test "$(git rev-parse HEAD^^{tree})" = "5347736c5dc38beb314fcfe65a1963961716eef7"
+          git diff --check HEAD^^ HEAD^
+          git diff --name-only HEAD^^ HEAD^ | tee "$RUNNER_TEMP/oq58-files"
+          printf '%s\n' openquake/hazardlib/calc/conditioned_gmfs.py openquake/hazardlib/calc/gmf.py openquake/hazardlib/gsim/aristeidou_2024.py openquake/hazardlib/gsim/bayless_abrahamson_2018.py openquake/hazardlib/truncated_mvn.py openquake/risklib/riskmodels.py | diff - "$RUNNER_TEMP/oq58-files"
+      - name: Install native Engine with real dependencies
+        run: |
+          python install.py devel
+          source ~/openquake/bin/activate
+          pip install pytest pytest-xdist pytest-django flake8 ruff
+          pip install -r requirements-aelo-py-linux64.txt
+          pip check
+          oq engine --upgrade-db
+          python -c "import numpy, numba, toml, h3; print(numpy.__version__, numba.__version__, numba.config.DISABLE_JIT); assert not numba.config.DISABLE_JIT"
+      - name: Native classical risk and selected Bayless and conditioned scenario QA
+        run: |
+          source ~/openquake/bin/activate
+          set +e
+          python -m pytest -q -n 2 openquake/calculators/tests/classical_risk_test.py openquake/calculators/tests/classical_test.py::ClassicalTestCase::test_case_74 openquake/calculators/tests/scenario_test.py::ScenarioTestCase::test_case_21_stations openquake/calculators/tests/scenario_test.py::ScenarioTestCase::test_case_24_stations openquake/calculators/tests/scenario_test.py::ScenarioTestCase::test_case_26_stations --junitxml=candidate-suite.xml
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            git restore --source=5018d70b86ed0d2fa13dbd6597e0a39d786de89a -- openquake/hazardlib/calc/conditioned_gmfs.py openquake/hazardlib/calc/gmf.py openquake/hazardlib/gsim/aristeidou_2024.py openquake/hazardlib/gsim/bayless_abrahamson_2018.py openquake/hazardlib/truncated_mvn.py openquake/risklib/riskmodels.py
+            trap 'git restore --source=HEAD -- openquake/hazardlib/calc/conditioned_gmfs.py openquake/hazardlib/calc/gmf.py openquake/hazardlib/gsim/aristeidou_2024.py openquake/hazardlib/gsim/bayless_abrahamson_2018.py openquake/hazardlib/truncated_mvn.py openquake/risklib/riskmodels.py' EXIT
+            set +e
+            python -m pytest -q -n 2 openquake/calculators/tests/classical_risk_test.py openquake/calculators/tests/classical_test.py::ClassicalTestCase::test_case_74 openquake/calculators/tests/scenario_test.py::ScenarioTestCase::test_case_21_stations openquake/calculators/tests/scenario_test.py::ScenarioTestCase::test_case_24_stations openquake/calculators/tests/scenario_test.py::ScenarioTestCase::test_case_26_stations --junitxml=baseline-suite.xml
+            brc=$?
+            set -e
+            echo "Candidate status $rc; unchanged baseline status $brc"
+          fi
+          exit "$rc"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq58-calculator-qa
+          path: |
+            candidate-suite.xml
+            baseline-suite.xml
