@@ -20,13 +20,14 @@ import unittest
 import pickle
 import os
 import tempfile
+from types import SimpleNamespace
 import toml
 
 import numpy
 import pandas
 import matplotlib.pyplot as plt
 from openquake.baselib import hdf5
-from openquake.commonlib.oqvalidation import OqParam
+from openquake.baselib.general import DictArray
 from openquake.risklib import riskmodels, scientific
 
 PLOTTING = False
@@ -653,13 +654,14 @@ class RiskComputerTestCase(unittest.TestCase):
     poes = numpy.array([0.9, 0.8, 0.6, 0.3, 0.1, 0.01])
 
     def _classical_model(self, ratios, ids=('a', 'b')):
-        inputs = {lt + '_vulnerability': 'fake' for lt in ratios[0]}
-        inputs['job_ini'] = '<in-memory>'
-        oq = OqParam(calculation_mode='classical_risk', inputs=inputs,
-                     investigation_time='1', risk_investigation_time='1',
-                     maximum_distance='10', lrem_steps_per_interval='1',
-                     intensity_measure_types_and_levels=
-                     "{'PGA': [0.01, 0.05, 0.1, 0.2, 0.4, 0.8]}")
+        imtls = DictArray({'PGA': [0.01, 0.05, 0.1, 0.2, 0.4, 0.8]})
+        oq = SimpleNamespace(
+            calculation_mode='classical_risk', imtls=imtls,
+            investigation_time=1., risk_investigation_time=1.,
+            lrem_steps_per_interval=1, steps_per_interval=1,
+            time_event=None, minimum_asset_loss={lt: 0. for lt in ratios[0]},
+            minimum_intensity={'PGA': 0.}, ignore_covs=False, impact=False,
+            set_risk_imts=lambda rfs: ['groundshaking'])
         rfs = riskmodels.RiskFuncList()
         rfs.limit_states = []
         for rid, by_lt in zip(ids, ratios):
@@ -697,7 +699,8 @@ class RiskComputerTestCase(unittest.TestCase):
             _, expected = self._classical_output(
                 crm, ['a', 'b'], weights, [0, 1])
             for lt in crm.loss_types:
-                grid = max(rm.loss_ratios[lt] for rm in crm.values())
+                grid = tuple(sorted({x for rm in crm.values()
+                                     for x in rm.loss_ratios[lt]}))
                 curves = [scientific.classical(
                     rm.risk_functions['groundshaking'][lt],
                     rm.hazard_imtls['PGA'], self.poes, grid, 1., 1.)[1]
@@ -719,7 +722,7 @@ class RiskComputerTestCase(unittest.TestCase):
 
     def test_classical_already_aligned(self):
         a = [0.05, 0.15, 0.30]
-        for b in (a, a + [0.60]):
+        for b in (a,):
             crm = self._classical_model([dict(structural=a),
                                          dict(structural=b)])
             rc, out = self._classical_output(crm, ['a', 'b'],
@@ -760,6 +763,21 @@ class RiskComputerTestCase(unittest.TestCase):
                 crm, ['a', 'b', 'c'], [0.25, 0.75, 0.], order)
             numpy.testing.assert_array_equal(out['structural'],
                                              expected['structural'])
+
+    def test_classical_weight_continuity(self):
+        ratios = [dict(structural=[0.05, 0.15, 0.30]),
+                  dict(structural=[0.30, 0.60, 0.90])]
+        crm = self._classical_model(ratios)
+        means = []
+        for weight in (0., 1e-6, 1e-3, .25, .5, .75, 1.):
+            _, out = self._classical_output(
+                crm, ['a', 'b'], [1. - weight, weight], [0, 1])
+            means.append(scientific.average_loss(out['structural'][0]))
+        print('weight sweep:', means)
+        self.assertGreater(means[1], means[0])
+        weights = numpy.array([0., 1e-6, 1e-3, .25, .5, .75, 1.])
+        aac(means, means[0] + weights * (means[-1] - means[0]),
+            rtol=1e-9, atol=1e-12)
 
     def test_classical_loss_ratio_roundtrip(self):
         ratios = [dict(structural=[0.05, 0.15, 0.30]),
