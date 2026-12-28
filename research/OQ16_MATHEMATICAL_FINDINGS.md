@@ -43,3 +43,25 @@ The engine's default lrem_steps_per_interval is 0 (no added subdivisions); chang
 The scoped interpolation implementation is proven correct for mixing the existing piecewise-linear native curves and removing the zero-weight discontinuity without altering existing QA. The direct union is closer to the underlying sampled distribution in this experiment, with lower mean integration and dense curve error, but retains discretization errors and may make the numerical approximation depend on which zero-weight models are present. Improving the underlying model-local loss-curve construction/integration is a separate scientific-design decision. A model-local adaptive refinement followed by union/interpolation is a candidate for preserving weight linearity and numerical accuracy simultaneously; it requires accuracy/cost/storage evidence and explicit decisions about tolerance, discontinuities and public output semantics.
 
 A follow-up [research run 52268497345](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/52268497345) compares adaptive curve samples against the native evaluator and checks public `case_lisa` vulnerability functions with a synthetic hazard curve. At time of writing it is in progress. No change to the original PR is made by these experiments.
+
+## Follow-up native evidence — complete
+
+[Run 52268497345](https://github.com/Johnny-Kao/openquake-invariant-research/actions/runs/52268497345) completed successfully, exact follow-up HEAD `b33755890944e05cf21acfd5e75ef2527ffd78f9`; [follow-up probe](https://github.com/Johnny-Kao/openquake-invariant-research/blob/research/oq16-oracle-followup/research/oq16_oracle_followup.py). Adaptive model-local grids chosen using independent exceedance probes, direct native probabilities at every adaptive knot cross-checked against the oracle, actual scoped union evaluated and weighted native per-model integral identity checked. No claim of production performance or rigorous uniform error bound. Mean/max absolute loss-ratio error and actual emitted curve point counts across 216 configurations per tolerance:
+
+| Probability refinement tolerance | Mean area error | Max area error | Max area error after F32 serialization simulation | Median actual points | Max points |
+|---|---:|---:|---:|---:|---:|
+| 1e-3 | 6.24218e-5 | 4.50546e-4 | 4.50546e-4 | 37 | 148 |
+| 1e-4 | 6.14212e-6 | 2.42751e-5 | 2.42746e-5 | 93.5 | 420 |
+| 1e-5 | 7.06670e-7 | 2.79395e-6 | 2.79368e-6 | 226 | 1143 |
+
+These are absolute probability refinement criteria, not a relative error guarantee: separate cloud preflight at 1e-4 saw max relative area error about 0.831% and at 1e-5 about 0.0912%. Point counts are actual union of active grids, hence differ from all-mapped preflight point counts at exact endpoints. Production cost, tolerance policy, curve consumers and full HDF5/QA regression not investigated for this adaptive candidate.
+
+Public case_lisa structural vulnerability functions and actual taxonomy mapping weights, evaluated at default grid on a **synthetic** hazard curve (same synthetic hazard per IMT; not actual ESHM20/site hazard):
+
+| Group | Reference | Old max | Direct union | Interpolated union | Gauss16 scalar |
+|---|---:|---:|---:|---:|---:|
+| MUR/LWAL+DNO/H1-C | 0.001121271178 | 0.001135861817 | 0.001132519479 | 0.001134930774 | 0.001121268893 |
+| MUR/LWAL+DNO/H1-R | 0.001155138688 | 0.001169809584 | 0.001159995049 | 0.001168659781 | 0.001155137801 |
+| MUR/LWAL+DNO/H2-C | 0.000989807457 | 0.001020414609 | nonfinite | nonfinite | 0.000989807188 |
+
+The native Engine-pinned SciPy 1.17.1 and independent evaluator both returned nonfinite probabilities at isolated grid points for a concentrated beta fixture; the standalone probe on SciPy 1.17.0 isolated mean = CoV = 1e-8 and beta shape roughly a=1e16/b=1e24 at x=mean. The finite native points agreed with oracle to approximately 1e-16. This is a real kernel/input numerical edge under the synthetic hazard, not evidence of actual QA site losses or a new upstream issue submission. A run SUCCESS here means the diagnostic completed, not that nonfinite values are acceptable. Treat this as a separate science/numerical-stability dependency: evaluate concentrated beta handling and integration/curve consistency before claiming a general solution. Direct union does not universally dominate interpolation and neither coarse method is an accuracy oracle. The most promising researched way to reconcile weighted curve semantics and underlying numerical accuracy is model-local adaptive refinement, but it is not yet an approved or production-validated fix. No changes to the existing PR or Staging.
