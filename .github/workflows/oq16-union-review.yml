@@ -1,0 +1,96 @@
+name: OQ-16 union review decision batch
+on:
+  push:
+    branches: [research/oq16-union-review]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OQ_DISTRIBUTE: 'no'
+jobs:
+  numeric:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install native engine
+        run: |
+          python install.py devel
+          source ~/openquake/bin/activate
+          pip install pytest pytest-xdist pytest-django flake8 ruff
+          pip install -r requirements-aelo-py-linux64.txt
+          oq engine --upgrade-db
+      - name: RED - exact prior V3 continuity regression
+        run: |
+          source ~/openquake/bin/activate
+          git restore --source=0850ebe3148f7910ca4d87cb52342647ab42a6d9 -- openquake/risklib/scientific.py openquake/risklib/riskmodels.py
+          trap 'git restore --source=HEAD -- openquake/risklib/scientific.py openquake/risklib/riskmodels.py' EXIT
+          set +e
+          python -m pytest -q -s openquake/risklib/tests/scientific_test.py::RiskComputerTestCase::test_classical_weight_continuity --junitxml=red.xml
+          result=$?
+          set -e
+          test "$result" = 1
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          cases = ET.parse('red.xml').findall('.//testcase')
+          assert len(cases) == 1 and cases[0].find('failure') is not None
+          assert 'assertGreater' in (cases[0].find('failure').text or '')
+          PY
+      - name: Union continuity and mapped grid tests
+        if: always()
+        run: |
+          source ~/openquake/bin/activate
+          git diff --exit-code -- openquake/risklib/scientific.py openquake/risklib/riskmodels.py
+          python -m pytest -q -s openquake/risklib/tests/scientific_test.py::RiskComputerTestCase --junitxml=focused.xml
+      - name: Full risklib regression
+        if: always()
+        run: |
+          source ~/openquake/bin/activate
+          python -m pytest -q openquake/risklib/tests --junitxml=risklib.xml
+      - name: Architecture and style
+        if: always()
+        run: |
+          source ~/openquake/bin/activate
+          python -m pytest -q openquake/commands/tests/independence_test.py openquake/baselib/tests/flake8_test.py
+          ruff check openquake/risklib/scientific.py openquake/risklib/riskmodels.py openquake/risklib/tests/scientific_test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq16-union-numeric
+          path: |
+            red.xml
+            focused.xml
+            risklib.xml
+  calculator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install native engine
+        run: |
+          python install.py devel
+          source ~/openquake/bin/activate
+          pip install pytest pytest-xdist pytest-django
+          pip install -r requirements-aelo-py-linux64.txt
+          oq engine --upgrade-db
+      - name: Classical calculator QA (no golden regeneration)
+        run: |
+          source ~/openquake/bin/activate
+          unset OQ_OVERWRITE
+          python -m pytest -q -n auto openquake/calculators/tests/classical_risk_test.py --junitxml=qa.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq16-union-calculator
+          path: qa.xml
