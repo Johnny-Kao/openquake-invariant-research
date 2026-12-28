@@ -40,10 +40,9 @@ jobs:
       - name: Install native Engine and verify import
         working-directory: engine
         run: |
-          python install.py devel
+          python install.py devel --extras aelo
           source ~/openquake/bin/activate
           pip install pytest pytest-xdist pytest-django flake8 ruff
-          pip install -r requirements-aelo-py-linux64.txt
           pip check
           oq engine --upgrade-db
           python - <<'PY'
