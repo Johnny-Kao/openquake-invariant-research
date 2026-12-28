@@ -938,7 +938,14 @@ class CompositeRiskModel(collections.abc.Mapping):
                         allratios.append(ratios)
                         curve_resolutions.add(len(ratios))
                         lines.append('%s %d' % (rf, len(ratios)))
-                if len(curve_resolutions) > 1:
+                if (self.oqparam.calculation_mode == 'classical_risk'
+                        and allratios):
+                    # A mapped union can be longer than any individual grid.
+                    # Preserve native grids; reserve capacity for their union.
+                    allratios = [tuple(sorted({x for ratios in allratios
+                                               for x in ratios}))]
+                    curve_resolutions = {len(allratios[0])}
+                elif len(curve_resolutions) > 1:
                     # number of loss ratios is not the same for all taxonomies:
                     # then use the longest array; see classical_risk case_5
                     allratios.sort(key=len)
