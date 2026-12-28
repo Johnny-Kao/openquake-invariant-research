@@ -1,0 +1,72 @@
+name: OQ-16 actual calculator reachability and scale
+on:
+  push:
+    branches: [research/oq16-production-stress]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OQ_DISTRIBUTE: 'no'
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+jobs:
+  actual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install native engine
+        run: |
+          python install.py devel
+          source ~/openquake/bin/activate
+          pip install pytest pytest-xdist pytest-django
+          pip install -r requirements-aelo-py-linux64.txt
+          oq engine --upgrade-db
+          lscpu
+          free -m
+      - name: Prepare common real hazard datastore
+        id: hazard
+        run: |
+          source ~/openquake/bin/activate
+          python -m pytest -q -s research/oq16_production_stress.py::ProductionStressTest::test_hazard
+      - name: Reduced real H2-C mapping - compare all original and candidate outputs
+        run: |
+          source ~/openquake/bin/activate
+          FAIL=0
+          for variant in direct max upstream; do
+            case "$variant" in
+              direct) rev=11b638660867423ec4709df321561879d0834e56 ;;
+              max) rev=0850ebe3148f7910ca4d87cb52342647ab42a6d9 ;;
+              upstream) rev=3df1e677db9b5d3932e8ac3a1ac3edd17296806e ;;
+            esac
+            git restore --source="$rev" -- openquake/risklib/scientific.py openquake/risklib/riskmodels.py openquake/calculators/classical_risk.py
+            OQ16_VARIANT="$variant" OQ16_MODE=beta OQ16_N=2 OQ16_REPEAT=0 python -m pytest -q -s research/oq16_production_stress.py::ProductionStressTest::test_risk || FAIL=1
+          done
+          exit "$FAIL"
+      - name: Scaled H1-C and H1-R actual calculator benchmarks
+        if: always() && steps.hazard.outcome == 'success'
+        run: |
+          source ~/openquake/bin/activate
+          FAIL=0
+          for n in 1000 10000 100000; do
+            for repeat in 0 1 2; do
+              if [ "$repeat" = 1 ]; then order="max direct"; else order="direct max"; fi
+              for variant in $order; do
+                if [ "$variant" = max ]; then rev=0850ebe3148f7910ca4d87cb52342647ab42a6d9; else rev=11b638660867423ec4709df321561879d0834e56; fi
+                git restore --source="$rev" -- openquake/risklib/scientific.py openquake/risklib/riskmodels.py openquake/calculators/classical_risk.py
+                OQ16_VARIANT="$variant" OQ16_MODE=perf OQ16_N="$n" OQ16_REPEAT="$repeat" python -m pytest -q -s research/oq16_production_stress.py::ProductionStressTest::test_risk || FAIL=1
+              done
+            done
+          done
+          exit "$FAIL"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq16-production-stress
+          path: oq16-stress-results/*.json
