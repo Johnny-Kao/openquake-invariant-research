@@ -1,0 +1,90 @@
+name: OQ-65 devel native research
+on:
+  push:
+    branches: [research/oq65-cartesian-mesh-distance]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      UPSTREAM_SHA: 'cefd1a1b9ec28b16319d9421554f0f1a859aa0de'
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      NUMBA_NUM_THREADS: '1'
+      OQ_DISTRIBUTE: 'no'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: research-host
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: gem/oq-engine
+          ref: 'cefd1a1b9ec28b16319d9421554f0f1a859aa0de'
+          path: engine
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Verify exact devel and patch applicability
+        working-directory: engine
+        run: |
+          test "$(git rev-parse HEAD)" = "$UPSTREAM_SHA"
+          git diff --exit-code
+          git apply --check ../research-host/research/oq65/OQ-65.patch
+          git show HEAD:openquake/hazardlib/geo/mesh_utils.py > ../baseline_mesh_utils.py
+      - name: Install native Engine and verify import
+        working-directory: engine
+        run: |
+          python install.py devel
+          source ~/openquake/bin/activate
+          pip install pytest pytest-xdist pytest-django flake8 ruff
+          pip install -r requirements-aelo-py-linux64.txt
+          pip check
+          oq engine --upgrade-db
+          python - <<'PY'
+          import pathlib
+          import numba
+          from openquake.hazardlib.geo import mesh_utils
+          assert pathlib.Path(mesh_utils.__file__).resolve().is_relative_to(pathlib.Path.cwd())
+          assert not numba.config.DISABLE_JIT
+          print(mesh_utils.__file__)
+          PY
+      - name: Baseline native Mesh tests
+        working-directory: engine
+        run: |
+          source ~/openquake/bin/activate
+          python -m pytest -q openquake/hazardlib/tests/geo/mesh_test.py --junitxml=../baseline.xml
+      - name: Apply exact supplied patch
+        working-directory: engine
+        run: |
+          git apply ../research-host/research/oq65/OQ-65.patch
+          git add -N openquake/hazardlib/tests/geo/cartesian_mesh_distance_test.py
+          git diff --check
+          git diff --stat
+          git diff > ../candidate.patch
+      - name: Candidate native differential and paired benchmarks
+        working-directory: engine
+        run: |
+          source ~/openquake/bin/activate
+          PYTHONPATH="$PWD" python ../research-host/research/oq65/native_validation.py ../baseline_mesh_utils.py ../oq65-native.json
+      - name: Candidate full native geometry and architectural coverage
+        working-directory: engine
+        run: |
+          source ~/openquake/bin/activate
+          python -m pytest -q -n 2 --doctest-modules openquake/hazardlib/geo openquake/hazardlib/tests/geo --junitxml=../geo.xml
+          python -m pytest -q openquake/baselib/tests/flake8_test.py openquake/commands/tests/independence_test.py --junitxml=../style.xml
+          ruff check openquake/hazardlib/geo/mesh_utils.py openquake/hazardlib/tests/geo/cartesian_mesh_distance_test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq65-native-evidence
+          path: |
+            baseline.xml
+            geo.xml
+            style.xml
+            oq65-native.json
+            candidate.patch
