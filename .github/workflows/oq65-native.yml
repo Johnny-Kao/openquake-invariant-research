@@ -34,7 +34,8 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$UPSTREAM_SHA"
           git diff --exit-code
-          git apply --check ../research-host/research/oq65/OQ-65.patch
+          test "$(git hash-object openquake/hazardlib/geo/mesh_utils.py)" = 3286c6d8bdbcd9dee4a7b7844891ea5acb20e84d
+          git apply --check ../research-host/research/oq65/OQ-65-rebased.patch
           git show HEAD:openquake/hazardlib/geo/mesh_utils.py > ../baseline_mesh_utils.py
       - name: Install native Engine and verify import
         working-directory: engine
@@ -58,10 +59,10 @@ jobs:
         run: |
           source ~/openquake/bin/activate
           python -m pytest -q openquake/hazardlib/tests/geo/mesh_test.py --junitxml=../baseline.xml
-      - name: Apply exact supplied patch
+      - name: Apply context-rebased supplied patch
         working-directory: engine
         run: |
-          git apply ../research-host/research/oq65/OQ-65.patch
+          git apply ../research-host/research/oq65/OQ-65-rebased.patch
           git add -N openquake/hazardlib/tests/geo/cartesian_mesh_distance_test.py
           git diff --check
           git diff --stat

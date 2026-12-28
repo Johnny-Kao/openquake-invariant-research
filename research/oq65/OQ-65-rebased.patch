@@ -1,0 +1,110 @@
+diff --git a/openquake/hazardlib/geo/mesh_utils.py b/openquake/hazardlib/geo/mesh_utils.py
+--- a/openquake/hazardlib/geo/mesh_utils.py
++++ b/openquake/hazardlib/geo/mesh_utils.py
+@@ -177,18 +177,25 @@
+     return inclination, azimuth % 360
+ 
+ 
+-def min_cartesian_distances(source_xyz, target_xyz):
+-    """Return the minimum Cartesian distance for each target point."""
+-    # Slice targets to bound the size of each pairwise distance matrix.
+-    distances = []
+-    for slc in gen_slices(0, len(target_xyz), 10_000):
+-        distances.append(cdist(source_xyz, target_xyz[slc]).min(axis=0))
+-    return numpy.concatenate(distances)
+-
+-
+-def closest_point_indices(source_xyz, target_xyz):
+-    """Return the index of the closest source point for each target point."""
+-    return cdist(source_xyz, target_xyz).argmin(axis=0)
++def _distance_slices(source_xyz, target_xyz):
++    # Aim for at most 8 MiB per float64 distance matrix, keeping the
++    # existing 10,000-target limit and allowing at least one target.
++    blocksize = max(1, 2**20 // max(1, len(source_xyz)))
++    return gen_slices(0, len(target_xyz), min(10_000, blocksize))
++
++
++def min_cartesian_distances(source_xyz, target_xyz):
++    """Return the minimum Cartesian distance for each target point."""
++    return numpy.concatenate([
++        cdist(source_xyz, target_xyz[slc]).min(axis=0)
++        for slc in _distance_slices(source_xyz, target_xyz)])
++
++
++def closest_point_indices(source_xyz, target_xyz):
++    """Return the index of the closest source point for each target point."""
++    return numpy.concatenate([
++        cdist(source_xyz, target_xyz[slc]).argmin(axis=0)
++        for slc in _distance_slices(source_xyz, target_xyz)])
+ 
+ 
+ def geodetic_distance_matrix(lons, lats):
+diff --git a/openquake/hazardlib/tests/geo/cartesian_mesh_distance_test.py b/openquake/hazardlib/tests/geo/cartesian_mesh_distance_test.py
+new file mode 100644
+index 0000000..398ff77
+--- /dev/null
++++ b/openquake/hazardlib/tests/geo/cartesian_mesh_distance_test.py
+@@ -0,0 +1,63 @@
++# The Hazard Library
++# Copyright (C) 2012-2026 GEM Foundation
++#
++# This program is free software: you can redistribute it and/or modify
++# it under the terms of the GNU Affero General Public License as published
++# by the Free Software Foundation, either version 3 of the License, or
++# (at your option) any later version.
++#
++# This program is distributed in the hope that it will be useful,
++# but WITHOUT ANY WARRANTY; without even the implied warranty of
++# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++# GNU Affero General Public License for more details.
++#
++# You should have received a copy of the GNU Affero General Public License
++# along with this program.  If not, see <http://www.gnu.org/licenses/>.
++import unittest
++
++import numpy
++from scipy.spatial.distance import cdist
++
++from openquake.hazardlib.geo.mesh_utils import (
++    closest_point_indices, min_cartesian_distances)
++
++
++class CartesianMeshDistanceTestCase(unittest.TestCase):
++    def test_multiple_blocks(self):
++        rng = numpy.random.default_rng(65)
++        source = rng.normal(size=(1025, 3))
++        target = rng.normal(size=(1025, 3))
++        # Duplicate the first point and include an exact match at the end.
++        source[-1] = source[0]
++        target[-1] = source[0]
++        distances = cdist(source, target)
++        numpy.testing.assert_array_equal(
++            min_cartesian_distances(source, target), distances.min(axis=0))
++        indices = closest_point_indices(source, target)
++        numpy.testing.assert_array_equal(indices, distances.argmin(axis=0))
++        self.assertEqual(indices[-1], 0)
++
++    def test_equidistant_points(self):
++        source = numpy.array([[-1., 0., 0.], [1., 0., 0.]])
++        target = numpy.zeros((1, 3))
++        numpy.testing.assert_array_equal(
++            min_cartesian_distances(source, target), [1.])
++        numpy.testing.assert_array_equal(
++            closest_point_indices(source, target), [0])
++
++    def test_empty_target(self):
++        source = numpy.zeros((1, 3))
++        target = numpy.empty((0, 3))
++        distances = cdist(source, target)
++        numpy.testing.assert_array_equal(
++            min_cartesian_distances(source, target), distances.min(axis=0))
++        numpy.testing.assert_array_equal(
++            closest_point_indices(source, target), distances.argmin(axis=0))
++
++    def test_empty_source(self):
++        source = numpy.empty((0, 3))
++        target = numpy.zeros((1, 3))
++        with self.assertRaises(ValueError):
++            min_cartesian_distances(source, target)
++        with self.assertRaises(ValueError):
++            closest_point_indices(source, target)
