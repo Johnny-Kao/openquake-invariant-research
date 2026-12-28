@@ -1719,6 +1719,23 @@ class RiskComputer(dict):
                 else:
                     self.wdic[riskid, peril] = weight
 
+        if self.calculation_mode == 'classical_risk' and len(self) > 1:
+            self._align_loss_ratios()
+
+    def _align_loss_ratios(self):
+        # Fixed union of mapped grids; weights change probabilities, not knots.
+        # Keep the existing composite-model grid policy and shared models.
+        first = next(iter(self.values())).loss_ratios
+        if all(rm.loss_ratios == first for rm in self.values()):
+            return
+        ratios = {lt: tuple(sorted({x for rm in self.values()
+                                    for x in rm.loss_ratios[lt]}))
+                  for lt in self.loss_types}
+        for rid, rm in self.items():
+            if rm.loss_ratios != ratios:
+                self[rid] = copy.copy(rm)
+                self[rid].loss_ratios = ratios
+
     def output(self, asset_df, haz, sec_losses=(), rndgen=None):
         """
         Compute averages by using the taxonomy mapping

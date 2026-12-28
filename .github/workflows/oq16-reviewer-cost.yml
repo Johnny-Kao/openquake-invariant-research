@@ -1,0 +1,61 @@
+name: OQ-16 fixed union and resource decision batch
+on:
+  push:
+    branches: [research/oq16-reviewer-cost]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OQ_DISTRIBUTE: 'no'
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+jobs:
+  decision:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install native engine
+        run: |
+          python install.py devel
+          source ~/openquake/bin/activate
+          pip install pytest pytest-xdist pytest-django flake8 ruff
+          pip install -r requirements-aelo-py-linux64.txt
+          oq engine --upgrade-db
+      - name: RiskComputer and risklib regressions
+        run: |
+          source ~/openquake/bin/activate
+          python -m pytest -q -s openquake/risklib/tests --junitxml=risklib.xml
+      - name: Native cost decision benchmark
+        if: always()
+        run: |
+          source ~/openquake/bin/activate
+          lscpu
+          python -m research.oq16_reviewer_cost > reviewer-cost.log 2>&1
+          tail -n 3 reviewer-cost.log
+      - name: Classical calculator QA (no golden regeneration)
+        if: always()
+        run: |
+          source ~/openquake/bin/activate
+          unset OQ_OVERWRITE
+          python -m pytest -q -n 2 openquake/calculators/tests/classical_risk_test.py --junitxml=qa.xml
+      - name: Architecture and style
+        if: always()
+        run: |
+          source ~/openquake/bin/activate
+          python -m pytest -q openquake/commands/tests/independence_test.py openquake/baselib/tests/flake8_test.py
+          ruff check openquake/risklib/scientific.py openquake/risklib/tests/scientific_test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq16-reviewer-cost
+          path: |
+            oq16_reviewer_cost.json
+            reviewer-cost.log
+            risklib.xml
+            qa.xml

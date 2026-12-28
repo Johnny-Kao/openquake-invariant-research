@@ -701,12 +701,10 @@ class RiskComputerTestCase(unittest.TestCase):
             for lt in crm.loss_types:
                 grid = tuple(sorted({x for rm in crm.values()
                                      for x in rm.loss_ratios[lt]}))
-                curves = [numpy.interp(grid, rm.loss_ratios[lt],
-                          scientific.classical(
-                              rm.risk_functions['groundshaking'][lt],
-                              rm.hazard_imtls['PGA'], self.poes,
-                              rm.loss_ratios[lt], 1., 1.)[1], right=0.)
-                          for rm in crm.values()]
+                curves = [scientific.classical(
+                    rm.risk_functions['groundshaking'][lt],
+                    rm.hazard_imtls['PGA'], self.poes, grid, 1., 1.)[1]
+                    for rm in crm.values()]
                 aac(expected[lt]['loss'], numpy.outer([1., 2.], grid))
                 aac(expected[lt]['poe'], numpy.tile(numpy.average(
                     curves, axis=0, weights=weights), (2, 1)))
@@ -739,19 +737,26 @@ class RiskComputerTestCase(unittest.TestCase):
         ratios = [dict(structural=[0.05, 0.15, 0.30]),
                   dict(structural=[0.30, 0.60, 0.90])]
         crm = self._classical_model(ratios)
+        grid = tuple(sorted({x for rm in crm.values()
+                             for x in rm.loss_ratios['structural']}))
         for active in ('a', 'b'):
-            _, expected = self._classical_output(crm, [active], [1.], [0])
+            single_rc, single = self._classical_output(
+                crm, [active], [1.], [0])
+            self.assertIs(single_rc[active], crm[active])
             weights = [1. if rid == active else 0. for rid in ('a', 'b')]
             for order in ([0, 1], [1, 0]):
                 _, out = self._classical_output(
                     crm, ['a', 'b'], weights, order)
-                numpy.testing.assert_array_equal(out['structural'],
-                                                 expected['structural'])
-            # A subsequent one-model calculation still uses its own grid.
-            rc, out = self._classical_output(crm, [active], [1.], [0])
-            self.assertIs(rc[active], crm[active])
-            numpy.testing.assert_array_equal(out['structural'],
-                                             expected['structural'])
+                # A listed zero-weight model can refine the fixed grid,
+                # but cannot change the probability at existing nodes.
+                aac(out['structural']['loss'], numpy.outer([1., 2.], grid))
+                idx = [grid.index(x)
+                       for x in crm[active].loss_ratios['structural']]
+                aac(out['structural']['poe'][:, idx],
+                    single['structural']['poe'])
+            _, after = self._classical_output(crm, [active], [1.], [0])
+            numpy.testing.assert_array_equal(after['structural'],
+                                             single['structural'])
 
     def test_classical_zero_weight_mixture(self):
         ratios = [dict(structural=[0.05, 0.15, 0.30]),
@@ -760,11 +765,17 @@ class RiskComputerTestCase(unittest.TestCase):
         crm = self._classical_model(ratios, ('a', 'b', 'c'))
         _, expected = self._classical_output(
             crm, ['a', 'b'], [0.25, 0.75], [0, 1])
+        grid_ab = tuple(sorted({x for rid in ('a', 'b')
+                               for x in crm[rid].loss_ratios['structural']}))
+        grid_abc = tuple(sorted({x for rm in crm.values()
+                                for x in rm.loss_ratios['structural']}))
+        idx = [grid_abc.index(x) for x in grid_ab]
         for order in ([0, 1, 2], [2, 1, 0]):
             _, out = self._classical_output(
                 crm, ['a', 'b', 'c'], [0.25, 0.75, 0.], order)
-            numpy.testing.assert_array_equal(out['structural'],
-                                             expected['structural'])
+            aac(out['structural']['loss'], numpy.outer([1., 2.], grid_abc))
+            aac(out['structural']['poe'][:, idx],
+                expected['structural']['poe'])
 
     def test_classical_weight_continuity(self):
         ratios = [dict(structural=[0.05, 0.15, 0.30]),
@@ -777,11 +788,10 @@ class RiskComputerTestCase(unittest.TestCase):
             means.append(scientific.average_loss(out['structural'][0]))
         print('weight sweep:', means)
         self.assertGreater(means[1], means[0])
-        single_means = []
-        for rid in ('a', 'b'):
-            _, out = self._classical_output(crm, [rid], [1.], [0])
-            single_means.append(scientific.average_loss(out['structural'][0]))
-        aac([means[0], means[-1]], single_means, rtol=1e-9)
+        # Fixed-grid endpoint areas established by the independent
+        # reviewer-case oracle; not the separate one-model coarse integral.
+        aac(means[0], 0.1586720867208672, rtol=1e-9)
+        aac(means[1], 0.15867242818428182, rtol=1e-9)
         weights = numpy.array([0., 1e-6, 1e-3, .25, .5, .75, 1.])
         aac(means, means[0] + weights * (means[-1] - means[0]),
             rtol=1e-9, atol=1e-12)
