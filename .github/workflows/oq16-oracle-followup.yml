@@ -1,0 +1,36 @@
+name: OQ-16 mathematical oracle follow-up
+on:
+  push:
+    branches: [research/oq16-oracle-followup]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OQ_DISTRIBUTE: 'no'
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+jobs:
+  oracle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install native engine
+        run: |
+          python install.py devel
+          source ~/openquake/bin/activate
+          pip check
+      - name: Adaptive native curve and public QA fixture study
+        run: |
+          source ~/openquake/bin/activate
+          python -m research.oq16_oracle_followup
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq16-oracle-followup
+          path: oq16_oracle_followup.json
