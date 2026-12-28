@@ -1699,16 +1699,12 @@ class RiskComputer(dict):
             self._align_loss_ratios()
 
     def _align_loss_ratios(self):
-        # make_curve_params fixes the resolution. Only align different grids.
+        # Include every mapped grid so changing a weight cannot change it.
         first = next(iter(self.values())).loss_ratios
         if all(rm.loss_ratios == first for rm in self.values()):
             return
-        active = [rm for rid, rm in self.items()
-                  if self.wdic[rid, 'groundshaking'] != 0]
-        if not active:
-            return
-        # Break equal-resolution ties by grid values, not model IDs or order.
-        ratios = {lt: max(rm.loss_ratios[lt] for rm in active)
+        ratios = {lt: tuple(sorted({x for rm in self.values()
+                                    for x in rm.loss_ratios[lt]}))
                   for lt in self.loss_types}
         for rid, rm in self.items():
             if rm.loss_ratios != ratios:
