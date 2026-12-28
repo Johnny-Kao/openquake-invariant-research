@@ -724,7 +724,7 @@ class RiskComputerTestCase(unittest.TestCase):
 
     def test_classical_already_aligned(self):
         a = [0.05, 0.15, 0.30]
-        for b in (a,):
+        for b in (a, a + [0.60]):
             crm = self._classical_model([dict(structural=a),
                                          dict(structural=b)])
             rc, out = self._classical_output(crm, ['a', 'b'],
@@ -805,8 +805,9 @@ class RiskComputerTestCase(unittest.TestCase):
                 [out] = rc.output(assets, self.poes)
         numpy.testing.assert_array_equal(out['structural'],
                                          expected['structural'])
-        self.assertEqual(out['structural'].shape[1],
-                         crm.curve_params[0].curve_resolution)
+        grid = {x for rm in crm.values()
+                for x in rm.loss_ratios['structural']}
+        self.assertEqual(out['structural'].shape[1], len(grid))
 
     def test1(self):
         dic = {'calculation_mode': 'event_based_risk',
