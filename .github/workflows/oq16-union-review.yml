@@ -1,7 +1,7 @@
-name: OQ-16 interpolated union decision batch
+name: OQ-16 scoped union decision batch
 on:
   push:
-    branches: [research/oq16-interpolated-union]
+    branches: [research/oq16-scoped-union]
   workflow_dispatch:
 permissions:
   contents: read
@@ -58,7 +58,7 @@ jobs:
         run: |
           source ~/openquake/bin/activate
           python -m pytest -q openquake/commands/tests/independence_test.py openquake/baselib/tests/flake8_test.py
-          ruff check openquake/risklib/scientific.py openquake/risklib/riskmodels.py openquake/risklib/tests/scientific_test.py
+          ruff check openquake/risklib/scientific.py openquake/risklib/riskmodels.py openquake/risklib/tests/scientific_test.py openquake/calculators/classical_risk.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -84,6 +84,40 @@ jobs:
           pip install pytest pytest-xdist pytest-django
           pip install -r requirements-aelo-py-linux64.txt
           oq engine --upgrade-db
+      - name: Native post_execute mixed-resolution storage probe
+        run: |
+          source ~/openquake/bin/activate
+          python - <<'PY'
+          from types import SimpleNamespace
+          import numpy as np
+          from openquake.calculators.classical_risk import ClassicalRiskCalculator
+          from openquake.risklib.scientific import CurveParams
+          class Store(dict):
+              def set_shape_descr(self, *args, **kwargs):
+                  pass
+              def set_attrs(self, *args, **kwargs):
+                  pass
+          for long_count in (5, 7):
+              crm = SimpleNamespace(loss_types=['structural'],
+                  curve_params=[CurveParams(0, 'structural', 5, (), True)])
+              calc = SimpleNamespace(crmodel=crm,
+                  oqparam=SimpleNamespace(hazard_stats=lambda: ['mean']),
+                  A=2, S=1, L=1, R=1, datastore=Store(),
+                  assetcol={'id': np.array([b'a', b'b'])})
+              curves = []
+              for i, count in enumerate((5, long_count)):
+                  x = np.linspace(0, 1, count)
+                  p = 1 - x
+                  curves.append((0, i, x, np.array([p]), np.array([.5])))
+              ClassicalRiskCalculator.post_execute(calc, {'stat_curves': curves})
+              out = calc.datastore['loss_curves-stats']['structural']
+              assert out['losses'].shape == (2, 1, long_count)
+              np.testing.assert_allclose(out['losses'][1, 0], curves[1][2])
+              assert np.isnan(out['losses'][0, 0, 5:]).all()
+              np.testing.assert_allclose(
+                  calc.datastore['avg_losses-stats/structural'], .5)
+              print('storage probe PASS', long_count)
+          PY
       - name: Classical calculator QA (no golden regeneration)
         run: |
           source ~/openquake/bin/activate
