@@ -1,0 +1,13 @@
+--- a/openquake/baselib/general.py
++++ b/openquake/baselib/general.py
+@@ -1293,7 +1293,9 @@
+     (array(['A', 'B'], dtype='<U1'), array([3., 2.]))
+     """
+     uniq, indices = numpy.unique(tags, return_inverse=True)
+-    return uniq, fast_agg(indices, values, axis)
++    # The inverse indices of a nonempty 1D unique result are dense.
++    M = len(uniq) if indices.ndim == 1 and len(uniq) else None
++    return uniq, fast_agg(indices, values, axis, M=M)
+ 
+ 
+ # NB: the fast_agg functions are usually faster than pandas

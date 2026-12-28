@@ -1,0 +1,97 @@
+name: OQ-66A devel native research
+on:
+  push:
+    branches: [research/oq66a-fast-agg2]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      UPSTREAM_SHA: 'cefd1a1b9ec28b16319d9421554f0f1a859aa0de'
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      NUMBA_NUM_THREADS: '1'
+      OQ_DISTRIBUTE: 'no'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: research-host
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: gem/oq-engine
+          ref: 'cefd1a1b9ec28b16319d9421554f0f1a859aa0de'
+          path: engine
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Verify exact devel and patch applicability
+        working-directory: engine
+        run: |
+          test "$(git rev-parse HEAD)" = "$UPSTREAM_SHA"
+          test "$(git hash-object openquake/baselib/general.py)" = e54bc14467dc64a6abdc0533a054175bcdd61579
+          git diff --exit-code
+          git apply --check ../research-host/research/oq66a/OQ-66A.patch
+          git show HEAD:openquake/baselib/general.py > ../baseline_general.py
+      - name: Install using devel native extras
+        working-directory: engine
+        run: |
+          python install.py devel --extras aelo
+          source ~/openquake/bin/activate
+          pip install pytest pytest-xdist pytest-django flake8 ruff
+          pip check
+          oq engine --upgrade-db
+          python - <<'PY'
+          import pathlib
+          import numba
+          from openquake.baselib import general
+          assert pathlib.Path(general.__file__).resolve().is_relative_to(pathlib.Path.cwd())
+          assert not numba.config.DISABLE_JIT
+          print(general.__file__)
+          PY
+      - name: Baseline native general and selected event-risk QA
+        working-directory: engine
+        run: |
+          source ~/openquake/bin/activate
+          python -m pytest -q --doctest-modules openquake/baselib/general.py openquake/baselib/tests/general_test.py --junitxml=../baseline.xml
+          python -m pytest -q openquake/calculators/tests/event_based_risk_test.py::EventBasedRiskTestCase::test_case_01 openquake/calculators/tests/event_based_risk_test.py::EventBasedRiskTestCase::test_case_08 --junitxml=../baseline-qa.xml
+      - name: Apply exact supplied patch
+        working-directory: engine
+        run: |
+          git apply ../research-host/research/oq66a/OQ-66A.patch
+          git diff --check
+          git diff --stat
+          git diff > ../candidate.patch
+      - name: Native exact differential consumer and benchmark validation
+        working-directory: engine
+        run: |
+          source ~/openquake/bin/activate
+          PYTHONPATH="$PWD" python ../research-host/research/oq66a/native_validation.py ../baseline_general.py ../oq66a-native.json
+      - name: Candidate native general and event-risk QA
+        working-directory: engine
+        run: |
+          source ~/openquake/bin/activate
+          python -m pytest -q --doctest-modules openquake/baselib/general.py openquake/baselib/tests/general_test.py --junitxml=../candidate.xml
+          python -m pytest -q -n 2 openquake/calculators/tests/event_based_risk_test.py --junitxml=../risk-qa.xml
+      - name: Native independence and style
+        working-directory: engine
+        run: |
+          source ~/openquake/bin/activate
+          python -m pytest -q openquake/baselib/tests/flake8_test.py openquake/commands/tests/independence_test.py --junitxml=../style.xml
+          ruff check openquake/baselib/general.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq66a-native-evidence
+          path: |
+            baseline.xml
+            baseline-qa.xml
+            candidate.xml
+            risk-qa.xml
+            style.xml
+            oq66a-native.json
+            candidate.patch
