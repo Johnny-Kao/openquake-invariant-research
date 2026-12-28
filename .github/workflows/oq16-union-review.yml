@@ -1,7 +1,7 @@
-name: OQ-16 union review decision batch
+name: OQ-16 interpolated union decision batch
 on:
   push:
-    branches: [research/oq16-union-review]
+    branches: [research/oq16-interpolated-union]
   workflow_dispatch:
 permissions:
   contents: read
