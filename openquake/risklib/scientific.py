@@ -1668,6 +1668,29 @@ def _agg(loss_dfs, weights=None):
     return pandas.concat(loss_dfs).groupby(['aid', 'eid']).sum().reset_index()
 
 
+def _combine_classical_curves(curves, weights, grids, values):
+    # Interpolate the native piecewise-linear curves on the union of the
+    # active grids, so refining the grid preserves their integrals.
+    active = [(curve, weight, grid) for curve, weight, grid
+              in zip(curves, weights, grids) if weight != 0]
+    if not active:
+        active = list(zip(curves, weights, grids))
+    first, _, first_grid = active[0]
+    if all(grid == first_grid for _, _, grid in active):
+        out = first.copy()
+        out['poe'] = numpy.sum([curve['poe'] * weight
+                                for curve, weight, _ in active], axis=0)
+        return out
+    grid = tuple(sorted({x for _, _, ratios in active for x in ratios}))
+    out = numpy.zeros((len(values), len(grid)), dtype=first.dtype)
+    out['loss'] = numpy.outer(values, grid)
+    for curve, weight, ratios in active:
+        for i, poes in enumerate(curve['poe']):
+            out['poe'][i] += weight * numpy.interp(grid, ratios, poes,
+                                                   right=0.)
+    return out
+
+
 class RiskComputer(dict):
     """
     A callable dictionary of risk models able to compute average losses
@@ -1695,22 +1718,6 @@ class RiskComputer(dict):
                         self.wdic[riskid, per] = weight
                 else:
                     self.wdic[riskid, peril] = weight
-        if self.calculation_mode == 'classical_risk' and len(self) > 1:
-            self._align_loss_ratios()
-
-    def _align_loss_ratios(self):
-        # Include every mapped grid so changing a weight cannot change it.
-        first = next(iter(self.values())).loss_ratios
-        if all(rm.loss_ratios == first for rm in self.values()):
-            return
-        ratios = {lt: tuple(sorted({x for rm in self.values()
-                                    for x in rm.loss_ratios[lt]}))
-                  for lt in self.loss_types}
-        for rid, rm in self.items():
-            if rm.loss_ratios != ratios:
-                # Risk models are shared between taxonomy mappings.
-                self[rid] = copy.copy(rm)
-                self[rid].loss_ratios = ratios
 
     def output(self, asset_df, haz, sec_losses=(), rndgen=None):
         """
@@ -1724,12 +1731,15 @@ class RiskComputer(dict):
         """
         dic = collections.defaultdict(list)  # peril, lt -> outs
         weights = collections.defaultdict(list)  # peril, lt -> weights
+        grids = collections.defaultdict(list)
         perils = {peril for _, peril in self.wdic} or {'groundshaking'}
         for riskid, rm in self.items():
             for (peril, lt), res in rm(asset_df, haz, rndgen).items():
                 # res is an array of fractions of shape (A, E, D)
                 weights[peril, lt].append(self.wdic[riskid, peril])
                 dic[peril, lt].append(res)
+                if self.calculation_mode == 'classical_risk':
+                    grids[peril, lt].append(rm.loss_ratios[lt])
                 perils.add(peril)
         for peril in sorted(perils):
             out = {}
@@ -1737,6 +1747,12 @@ class RiskComputer(dict):
                 outs = dic[peril, lt]
                 if len(outs) == 0:  # can happen for nonstructural_ins
                     continue
+                elif len(outs) > 1 and grids[peril, lt]:
+                    column = 'occupants_avg' if lt == 'occupants' else (
+                        'value-' + lt)
+                    out[lt] = _combine_classical_curves(
+                        outs, weights[peril, lt], grids[peril, lt],
+                        asset_df[column].to_numpy())
                 elif len(outs) > 1 and hasattr(outs[0], 'loss'):
                     # computing average dataframe for event_based_risk/case_8
                     out[lt] = _agg(outs, weights[peril, lt])
