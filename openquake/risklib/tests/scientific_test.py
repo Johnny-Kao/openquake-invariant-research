@@ -701,10 +701,12 @@ class RiskComputerTestCase(unittest.TestCase):
             for lt in crm.loss_types:
                 grid = tuple(sorted({x for rm in crm.values()
                                      for x in rm.loss_ratios[lt]}))
-                curves = [scientific.classical(
-                    rm.risk_functions['groundshaking'][lt],
-                    rm.hazard_imtls['PGA'], self.poes, grid, 1., 1.)[1]
-                    for rm in crm.values()]
+                curves = [numpy.interp(grid, rm.loss_ratios[lt],
+                          scientific.classical(
+                              rm.risk_functions['groundshaking'][lt],
+                              rm.hazard_imtls['PGA'], self.poes,
+                              rm.loss_ratios[lt], 1., 1.)[1], right=0.)
+                          for rm in crm.values()]
                 aac(expected[lt]['loss'], numpy.outer([1., 2.], grid))
                 aac(expected[lt]['poe'], numpy.tile(numpy.average(
                     curves, axis=0, weights=weights), (2, 1)))
@@ -775,6 +777,11 @@ class RiskComputerTestCase(unittest.TestCase):
             means.append(scientific.average_loss(out['structural'][0]))
         print('weight sweep:', means)
         self.assertGreater(means[1], means[0])
+        single_means = []
+        for rid in ('a', 'b'):
+            _, out = self._classical_output(crm, [rid], [1.], [0])
+            single_means.append(scientific.average_loss(out['structural'][0]))
+        aac([means[0], means[-1]], single_means, rtol=1e-9)
         weights = numpy.array([0., 1e-6, 1e-3, .25, .5, .75, 1.])
         aac(means, means[0] + weights * (means[-1] - means[0]),
             rtol=1e-9, atol=1e-12)
