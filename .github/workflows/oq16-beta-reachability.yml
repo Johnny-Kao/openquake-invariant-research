@@ -1,0 +1,54 @@
+name: OQ-16 actual Beta reachability
+on:
+  push:
+    branches: [research/oq16-beta-reachability]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OQ_DISTRIBUTE: 'no'
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+jobs:
+  diagnostic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install native engine
+        run: |
+          python install.py devel
+          source ~/openquake/bin/activate
+          pip install pytest pytest-xdist pytest-django
+          pip install -r requirements-aelo-py-linux64.txt
+          oq engine --upgrade-db
+      - name: Real case_lisa fixed direct union
+        run: |
+          source ~/openquake/bin/activate
+          unset OQ_OVERWRITE
+          OQ16_VARIANT=direct python -m pytest -q -s research/oq16_beta_reachability.py
+      - name: Real case_lisa current PR max grid
+        if: always()
+        run: |
+          source ~/openquake/bin/activate
+          unset OQ_OVERWRITE
+          git restore --source=0850ebe3148f7910ca4d87cb52342647ab42a6d9 -- openquake/risklib/scientific.py openquake/risklib/riskmodels.py openquake/calculators/classical_risk.py
+          OQ16_VARIANT=max python -m pytest -q -s research/oq16_beta_reachability.py
+      - name: Real case_lisa unmodified upstream baseline
+        if: always()
+        run: |
+          source ~/openquake/bin/activate
+          unset OQ_OVERWRITE
+          git restore --source=3df1e677db9b5d3932e8ac3a1ac3edd17296806e -- openquake/risklib/scientific.py openquake/risklib/riskmodels.py openquake/calculators/classical_risk.py
+          OQ16_VARIANT=upstream python -m pytest -q -s research/oq16_beta_reachability.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq16-beta-reachability
+          path: oq16-beta-*.json
