@@ -1,0 +1,84 @@
+name: OQ-16 gated actual union scale
+on:
+  push:
+    branches: [research/oq16-union-scale-gated]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OQ_DISTRIBUTE: 'no'
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+jobs:
+  actual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install native engine
+        run: |
+          python install.py devel
+          source ~/openquake/bin/activate
+          pip install pytest pytest-xdist pytest-django
+          pip install -r requirements-aelo-py-linux64.txt
+          oq engine --upgrade-db
+          lscpu
+          free -m
+      - name: Prepare common real hazard datastore
+        run: |
+          source ~/openquake/bin/activate
+          python -m pytest -q -s research/oq16_union_scale_gated.py::ProductionStressTest::test_hazard
+      - name: Gate 5 assets - exact actual grid and finite output
+        run: |
+          source ~/openquake/bin/activate
+          for variant in direct max; do
+            if [ "$variant" = max ]; then rev=0850ebe3148f7910ca4d87cb52342647ab42a6d9; else rev=11b638660867423ec4709df321561879d0834e56; fi
+            git restore --source="$rev" -- openquake/risklib/scientific.py openquake/risklib/riskmodels.py openquake/calculators/classical_risk.py
+            OQ16_MODE=perf OQ16_VARIANT="$variant" OQ16_N=5 OQ16_REPEAT=0 python -m pytest -q -s research/oq16_union_scale_gated.py::ProductionStressTest::test_risk
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq16-gate
+          path: |
+            oq16-gated-results/hazard.json
+            oq16-gated-results/perf-*-5-*.json
+      - name: Paired 1000 and 10000 assets, three repeats
+        run: |
+          source ~/openquake/bin/activate
+          for n in 1000 10000; do
+            for repeat in 0 1 2; do
+              if [ "$repeat" = 1 ]; then order="max direct"; else order="direct max"; fi
+              for variant in $order; do
+                if [ "$variant" = max ]; then rev=0850ebe3148f7910ca4d87cb52342647ab42a6d9; else rev=11b638660867423ec4709df321561879d0834e56; fi
+                git restore --source="$rev" -- openquake/risklib/scientific.py openquake/risklib/riskmodels.py openquake/calculators/classical_risk.py
+                OQ16_MODE=perf OQ16_VARIANT="$variant" OQ16_N="$n" OQ16_REPEAT="$repeat" python -m pytest -q -s research/oq16_union_scale_gated.py::ProductionStressTest::test_risk
+              done
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq16-midscale
+          path: |
+            oq16-gated-results/perf-*-1000-*.json
+            oq16-gated-results/perf-*-10000-*.json
+      - name: 100000 assets, one paired stress check
+        run: |
+          source ~/openquake/bin/activate
+          for variant in max direct; do
+            if [ "$variant" = max ]; then rev=0850ebe3148f7910ca4d87cb52342647ab42a6d9; else rev=11b638660867423ec4709df321561879d0834e56; fi
+            git restore --source="$rev" -- openquake/risklib/scientific.py openquake/risklib/riskmodels.py openquake/calculators/classical_risk.py
+            OQ16_MODE=perf OQ16_VARIANT="$variant" OQ16_N=100000 OQ16_REPEAT=0 python -m pytest -q -s research/oq16_union_scale_gated.py::ProductionStressTest::test_risk
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oq16-100k
+          path: oq16-gated-results/perf-*-100000-*.json
